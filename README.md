@@ -1,9 +1,14 @@
-# Hrvatske općine — Kviz karte (428 općina)
+# Hrvatska & Zagreb — Kviz karte
 
-Interaktivna web aplikacija za učenje svih **428 hrvatskih općina** kroz Seterra pinpoint kviz, typing kvizove i učenje po županijama redom.
+Interaktivna web aplikacija za učenje hrvatske geografije i zagrebačkih ulica:
 
-## Značajke
-- Detaljna vektorska karta svih **428 općina**, **128 gradova** (kao orijentiri) i **21 županije** (Eurostat GISCO 2024 TopoJSON).
-- Zumiranje u pojedinu županiju i učenje redom (1–20, od najlakše, od najteže ili abecedno).
-- 4 načina rada: **Pinpoint (Seterra)**, **Upiši označenu**, **Slobodni upis** i **Učenje**.
-- Pametno prepoznavanje hrvatskih znakova (uz opciju strogih dijakritika) i automatsko spremanje napretka u pregledniku.
+- **🇭🇷 Hrvatska — 428 općina, 128 gradova, 556 JLS**
+  - Odvojeni kvizovi za **Općine (428)**, **Gradove (128)** ili **Sve JLS (556)** s detaljnim granicama svih županija i općina (Eurostat GISCO 2024).
+  - Zumiranje u pojedinu županiju i učenje redom (1–20/21, od najlakše, od najteže ili abecedno).
+- **🏙️ Zagreb — Ulica Guesser (Top 1000 najvažnijih ulica)**
+  - Pametni rang 1000 najvažnijih zagrebačkih ulica iz OpenStreetMap podataka (klasa prometnice, tramvajska mreža, duljina, gustoća adresa, kulturni značaj i blizina centra).
+  - Razine težine **Top 50 / Top 150 / Top 500 / Top 1000** + zumiranje po svih **17 gradskih četvrti Zagreba**.
+  - Prepoznaje i kolokvijalne nazive (*Vukovarska*, *Savska*, *Tkalčićeva*, *Zrinjevac*, *Kvatrić*, *Cvjetni trg*, *Jelačićev trg*...).
+- **4 načina rada:** Pinpoint (Seterra), Upiši označenu, Slobodni upis i Učenje.
+
+🔗 **Igraj uživo:** https://stanicluka.github.io/hrvatske-opcine-kviz/ (izravni link za Zagreb: https://stanicluka.github.io/hrvatske-opcine-kviz/#zagreb)

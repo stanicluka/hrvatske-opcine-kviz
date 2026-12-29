@@ -33,6 +33,21 @@
   --map-county-stroke: #0f2942;
   --map-county-active-glow: rgba(29, 78, 216, 0.35);
 
+  /* Zagreb Street Map Palette */
+  --zg-bg: #e7edf3;
+  --zg-district-fill: #f6f7f2;
+  --zg-district-dim: #dfe5ec;
+  --zg-district-stroke: #64748b;
+  --zg-park: #cfe8c9;
+  --zg-water: #8ec5f4;
+  --zg-rail: #94a3b8;
+  --zg-tram: rgba(37, 99, 235, 0.34);
+  --zg-street-bg: #cfd8e3;
+  --zg-street-casing: rgba(255, 255, 255, 0.85);
+  --zg-street-idle: #334155;
+  --zg-street-major: #1e293b;
+  --zg-street-hover: #0284c7;
+
   /* Seterra Quiz Colors */
   --quiz-try1: #22c55e;
   --quiz-try2: #facc15;
@@ -84,6 +99,21 @@
   --map-muni-stroke: #4c6b61;
   --map-county-stroke: #93c5fd;
   --map-county-active-glow: rgba(96, 165, 250, 0.45);
+
+  /* Zagreb Street Map Palette (Dark) */
+  --zg-bg: #0a1220;
+  --zg-district-fill: #152030;
+  --zg-district-dim: #0f1725;
+  --zg-district-stroke: #475569;
+  --zg-park: #173328;
+  --zg-water: #1d4ed8;
+  --zg-rail: #475569;
+  --zg-tram: rgba(96, 165, 250, 0.38);
+  --zg-street-bg: #263449;
+  --zg-street-casing: rgba(11, 17, 32, 0.85);
+  --zg-street-idle: #cbd5e1;
+  --zg-street-major: #f1f5f9;
+  --zg-street-hover: #38bdf8;
 
   --quiz-try1: #16a34a;
   --quiz-try2: #eab308;
@@ -137,22 +167,26 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
-  gap: 12px;
+  padding: 0 12px;
+  gap: 8px;
   z-index: 30;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .brand-badge {
@@ -168,20 +202,68 @@ html, body {
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
   text-shadow: 0 0 4px #fff, 0 0 4px #fff;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand-text h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .brand-sub {
+  display: block;
   font-size: 11px;
   color: var(--text-muted);
   font-weight: 500;
+  white-space: nowrap;
+}
+
+/* World Switcher (Hrvatska vs Zagreb ulice) */
+.world-switcher {
+  display: flex;
+  align-items: center;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.world-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.world-btn:hover:not(.active) {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.world-btn.active {
+  background: var(--text-main);
+  color: var(--bg-panel);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Mode Switcher */
@@ -212,7 +294,7 @@ html, body {
   white-space: nowrap;
 }
 
-.mode-tab:hover {
+.mode-tab:hover:not(.active) {
   color: var(--text-main);
   background: var(--bg-hover);
 }
@@ -315,12 +397,41 @@ html, body {
   transition: all 0.15s ease;
 }
 
-.ds-btn:hover {
+.ds-btn:hover:not(.active) {
   color: var(--text-main);
   background: var(--bg-hover);
 }
 
 .ds-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.tier-switcher {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tier-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.tier-btn:hover:not(.active) {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.tier-btn.active {
   background: var(--accent);
   color: #ffffff;
   box-shadow: var(--shadow-sm);
@@ -1049,6 +1160,137 @@ html, body {
   opacity: 0.72;
 }
 
+.map-viewport.zagreb-mode {
+  background-color: var(--zg-bg);
+}
+
+/* Zagreb Vector Street Map Styles */
+.zg-district-poly {
+  fill: var(--zg-district-fill);
+  stroke: none;
+  transition: fill 0.2s ease, opacity 0.2s ease;
+}
+
+.zg-district-poly.dimmed {
+  fill: var(--zg-district-dim);
+  opacity: 0.45;
+}
+
+.zg-district-border {
+  fill: none;
+  stroke: var(--zg-district-stroke);
+  stroke-linejoin: round;
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+.zg-park {
+  fill: var(--zg-park);
+  stroke: none;
+  pointer-events: none;
+}
+
+.zg-water-poly {
+  fill: var(--zg-water);
+  stroke: none;
+  pointer-events: none;
+}
+
+.zg-water-line {
+  fill: none;
+  stroke: var(--zg-water);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.zg-rail {
+  fill: none;
+  stroke: var(--zg-rail);
+  stroke-linecap: round;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.zg-tram {
+  fill: none;
+  stroke: var(--zg-tram);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.zg-street-bg {
+  fill: none;
+  stroke: var(--zg-street-bg);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.zg-street-casing {
+  fill: none;
+  stroke: var(--zg-street-casing);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.zg-street-casing.is-hover {
+  stroke: rgba(2, 132, 199, 0.35);
+}
+
+.zg-street-casing.state-target {
+  stroke: rgba(37, 99, 235, 0.45);
+}
+
+.zg-street-casing.state-flash-target {
+  stroke: rgba(239, 68, 68, 0.5);
+}
+
+.zg-street-vis {
+  fill: none;
+  stroke: var(--zg-street-idle);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: stroke 0.14s ease;
+}
+
+.zg-street-vis.hw-trunk,
+.zg-street-vis.hw-primary,
+.zg-street-vis.hw-secondary {
+  stroke: var(--zg-street-major);
+}
+
+.zg-street-vis.is-hover {
+  stroke: var(--zg-street-hover) !important;
+}
+
+.zg-street-vis.state-try1 { stroke: var(--quiz-try1) !important; }
+.zg-street-vis.state-try2 { stroke: var(--quiz-try2) !important; }
+.zg-street-vis.state-try3 { stroke: var(--quiz-try3) !important; }
+.zg-street-vis.state-fail { stroke: var(--quiz-fail) !important; }
+.zg-street-vis.state-target { stroke: var(--quiz-target) !important; }
+.zg-street-vis.state-wrong-flash { stroke: var(--quiz-wrong-flash) !important; }
+
+.zg-street-vis.state-flash-target {
+  animation: pulseStreetTarget 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes pulseStreetTarget {
+  from { stroke: #ef4444; }
+  to { stroke: #fca5a5; }
+}
+
+.zg-street-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+
 /* Map Controls */
 .map-controls {
   position: absolute;
@@ -1468,8 +1710,12 @@ html, body {
 }
 
 /* Responsive */
+@media (max-width: 1240px) {
+  .brand-text { display: none; }
+  .mode-tab { padding: 6px 9px; font-size: 12.5px; }
+}
+
 @media (max-width: 960px) {
-  .brand-sub { display: none; }
   .mode-tab span:not(.tab-ico) { font-size: 12px; }
   .sidebar {
     position: absolute;

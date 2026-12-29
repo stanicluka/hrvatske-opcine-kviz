@@ -5,7 +5,9 @@ const SETTINGS_KEY = 'hr_opcine_settings_v1';
 
 export const DEFAULT_SETTINGS = {
   theme: 'light',
+  world: 'croatia', // 'croatia' | 'zagreb'
   dataset: 'opcine', // 'opcine' | 'gradovi' | 'all-jls'
+  zagrebTier: 150, // 50 | 150 | 500 | 1000
   countyBorders: true,
   muniBorders: true,
   cityLandmarks: false,
@@ -116,10 +118,17 @@ export function getAcceptedNames(props, strictDiacritics = false) {
   if (Array.isArray(props.aliases)) {
     candidates.push(...props.aliases);
   }
-  // Allow "Sv. ..." shorthand for "Sveti ..." / "Sveta ..."
+  // Allow "Sv. ..." shorthand for "Sveti ..." / "Sveta ..." and optional "dr."
   if (/^Svet[ia]\s+/i.test(props.name)) {
     candidates.push(props.name.replace(/^Svet[ia]\s+/i, 'Sv. '));
     candidates.push(props.name.replace(/^Svet[ia]\s+/i, 'Sv '));
+  }
+  if (/\bdr\.\s*/i.test(props.name)) {
+    candidates.push(props.name.replace(/\bdr\.\s*/gi, ''));
+  }
+  if (/\bsvetog\s+/i.test(props.name)) {
+    candidates.push(props.name.replace(/\bsvetog\s+/gi, 'sv. '));
+    candidates.push(props.name.replace(/\bsvetog\s+/gi, 'sv '));
   }
   // Allow omitting hyphen vs space, already handled by normalizeCroatian
   const set = new Set();

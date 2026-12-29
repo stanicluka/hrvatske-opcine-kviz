@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hrvatske općine i gradovi — Kviz karte (428 općina · 128 gradova)</title>
+  <title>Hrvatska &amp; Zagreb — Kviz karte (428 općina · 128 gradova · 1000 ulica)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -20,9 +20,19 @@
         <div class="brand">
           <div class="brand-badge" aria-hidden="true">HR</div>
           <div class="brand-text">
-            <h1>Hrvatska — Kviz karte</h1>
+            <h1 id="brand-title">Hrvatska — Kviz karte</h1>
             <span class="brand-sub" id="brand-sub">428 općina · 128 gradova · 21 županija</span>
           </div>
+        </div>
+
+        <!-- World Switcher: Hrvatska vs Zagreb ulice -->
+        <div class="world-switcher" role="tablist" aria-label="Odabir karte">
+          <button class="world-btn active" data-world="croatia" role="tab" aria-selected="true">
+            <span>🇭🇷</span><span>Hrvatska</span>
+          </button>
+          <button class="world-btn" data-world="zagreb" role="tab" aria-selected="false">
+            <span>🏙️</span><span>Zagreb ulice</span>
+          </button>
         </div>
       </div>
 
@@ -61,8 +71,8 @@
       <!-- Left Sidebar: County Selector & Sequential Learning Path -->
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-header">
-          <!-- Dataset Switcher: Općine vs Gradovi vs Sve -->
-          <div class="dataset-switcher" role="tablist" aria-label="Odabir jedinica za kviz">
+          <!-- Dataset Switcher: Općine vs Gradovi vs Sve (Hrvatska) -->
+          <div id="hr-dataset-switcher" class="dataset-switcher" role="tablist" aria-label="Odabir jedinica za kviz">
             <button class="ds-btn active" data-dataset="opcine" role="tab" aria-selected="true">
               Općine <span class="ds-cnt">428</span>
             </button>
@@ -72,6 +82,14 @@
             <button class="ds-btn" data-dataset="all-jls" role="tab" aria-selected="false">
               Sve <span class="ds-cnt">556</span>
             </button>
+          </div>
+
+          <!-- Tier Switcher: Top 50 / 150 / 500 / 1000 (Zagreb ulice) -->
+          <div id="zg-tier-switcher" class="dataset-switcher tier-switcher hidden" role="tablist" aria-label="Razina težine ulica u Zagrebu">
+            <button class="tier-btn" data-tier="50" role="tab" aria-selected="false">Top 50</button>
+            <button class="tier-btn active" data-tier="150" role="tab" aria-selected="true">Top 150</button>
+            <button class="tier-btn" data-tier="500" role="tab" aria-selected="false">Top 500</button>
+            <button class="tier-btn" data-tier="1000" role="tab" aria-selected="false">Top 1000</button>
           </div>
 
           <div class="mastery-card">
@@ -87,14 +105,14 @@
 
           <button id="btn-scope-all" class="scope-all-btn active">
             <div class="scope-all-main">
-              <span class="scope-all-title">🇭🇷 Cijela Hrvatska</span>
+              <span class="scope-all-title" id="scope-all-title">🇭🇷 Cijela Hrvatska</span>
               <span class="scope-all-count" id="scope-all-count">428 općina</span>
             </div>
             <div class="scope-all-scores" id="scope-all-scores">Sve županije odjednom</div>
           </button>
 
           <div class="county-controls">
-            <span class="section-title">Uči po županijama redom</span>
+            <span class="section-title" id="county-section-title">Uči po županijama redom</span>
             <select id="county-sort" class="sort-select" aria-label="Redoslijed županija">
               <option value="official">Redom (1–20)</option>
               <option value="easiest">Od najlakše</option>
@@ -112,7 +130,7 @@
           <div class="legend-mini" id="legend-mini">
             <span class="legend-item"><i class="swatch swatch-opc"></i><span id="legend-active-lbl">Općina (kviz)</span></span>
             <span class="legend-item" id="legend-context-wrap"><i class="swatch swatch-grad"></i><span id="legend-context-lbl">Grad (orijentir)</span></span>
-            <span class="legend-item"><i class="swatch swatch-border"></i>Granica županije</span>
+            <span class="legend-item"><i class="swatch swatch-border"></i><span id="legend-border-lbl">Granica županije</span></span>
           </div>
         </div>
       </aside>
@@ -179,17 +197,17 @@
 
         <!-- Learn Mode Quick Bar (visible in learn mode) -->
         <div id="learn-bar" class="learn-bar hidden">
-          <div class="learn-info">
+          <div class="learn-info" id="learn-info-text">
             <span>Klikni ili prijeđi mišem preko općine za detalje. Klikni bilo koju županiju lijevo za zumiranje.</span>
           </div>
           <div class="learn-actions">
             <label class="toggle-chip">
               <input type="checkbox" id="chk-learn-labels" checked />
-              <span>Imena općina</span>
+              <span id="lbl-learn-primary">Imena općina</span>
             </label>
-            <label class="toggle-chip">
+            <label class="toggle-chip" id="wrap-learn-secondary">
               <input type="checkbox" id="chk-learn-cities" checked />
-              <span>Imena gradova</span>
+              <span id="lbl-learn-secondary">Imena gradova</span>
             </label>
             <button id="btn-learn-start-pinpoint" class="action-btn primary">📍 Kreni Pinpoint kviz</button>
             <button id="btn-learn-start-typing" class="action-btn secondary">⌨️ Kreni Typing kviz</button>
@@ -199,6 +217,7 @@
         <!-- Interactive SVG Map Viewport -->
         <div id="map-viewport" class="map-viewport">
           <svg id="map-svg" class="map-svg" role="img" aria-label="Interaktivna karta hrvatskih općina i županija"></svg>
+          <svg id="map-svg-zagreb" class="map-svg hidden" role="img" aria-label="Interaktivna karta zagrebačkih ulica i gradskih četvrti"></svg>
 
           <!-- Loading Overlay -->
           <div id="map-loading" class="map-loading">

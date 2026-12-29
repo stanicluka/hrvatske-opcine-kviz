@@ -50,6 +50,10 @@ export class QuizEngine {
     this.freeLookup = new Map(); // normalizedName -> array of features
   }
 
+  setMap(map) {
+    this.map = map;
+  }
+
   updateSettings(settings) {
     this.settings = settings;
     if (this.mode === 'type-free' && this.active) {
@@ -148,7 +152,8 @@ export class QuizEngine {
       this.map.setFeatureState(id, 'state-target');
       this.map.setBeacon(id, 'blue');
       if (this.scope === 'all' && this.settings.autoZoomTarget) {
-        this.map.zoomToFeature(id, true, 5.5);
+        const maxScale = this.dataset === 'zagreb' ? 11 : 5.5;
+        this.map.zoomToFeature(id, true, maxScale);
       } else {
         this.map.panToFeatureIfOffscreen(id);
       }
@@ -169,22 +174,32 @@ export class QuizEngine {
   }
 
   _isActiveType(type) {
+    if (this.dataset === 'zagreb') return type === 'ulica';
     if (this.dataset === 'opcine') return type === 'opcina';
     if (this.dataset === 'gradovi') return type === 'grad';
     return true;
   }
 
-  // Handle clicking a polygon on the map
+  // Handle clicking a polygon or street on the map
   handleMapClick(feature) {
     const p = feature.properties;
 
-    // Learn mode: inspect & optionally focus
+    // Learn mode: inspect & show toast
     if (this.mode === 'learn') {
-      this.cb.onToast?.(
-        `${p.type === 'opcina' ? 'Općina' : 'Grad'} ${p.name} · ${p.county} (${p.pop.toLocaleString('hr-HR')} st., ${p.area} km²)`,
-        'info',
-        3200
-      );
+      if (p.type === 'ulica') {
+        const lenStr = p.len >= 1000 ? `${(p.len / 1000).toFixed(1)} km` : `${p.len} m`;
+        this.cb.onToast?.(
+          `#${p.rank} ${p.name} · ${p.county} (${lenStr}${p.tram ? ', tramvaj' : ''})`,
+          'info',
+          3400
+        );
+      } else {
+        this.cb.onToast?.(
+          `${p.type === 'opcina' ? 'Općina' : 'Grad'} ${p.name} · ${p.county} (${p.pop.toLocaleString('hr-HR')} st., ${p.area} km²)`,
+          'info',
+          3200
+        );
+      }
       return;
     }
 
@@ -193,9 +208,13 @@ export class QuizEngine {
     // Only pinpoint uses map clicks to answer
     if (this.mode !== 'pinpoint' || !this.currentTarget) return;
 
-    // Ignore clicks on dimmed counties
-    if (this.scope !== 'all' && p.countyId !== this.scope) {
-      return;
+    // Ignore clicks outside active county/district
+    if (this.scope !== 'all') {
+      if (p.type === 'ulica') {
+        if (!Array.isArray(p.districts) || !p.districts.includes(this.scope)) return;
+      } else if (p.countyId !== this.scope) {
+        return;
+      }
     }
 
     // Ignore clicks on non-active territory type with helpful non-penalizing toast
@@ -243,13 +262,17 @@ export class QuizEngine {
     const p = this.currentTarget.properties;
     if (this.scope === 'all' && this.currentMisses === 0) {
       this.currentMisses = 1;
-      this.cb.onToast?.(`Pomoć: ${p.name} je u županiji ${p.county}`, 'info', 2800);
+      const whereMsg =
+        this.dataset === 'zagreb'
+          ? `Pomoć: ${p.name} — četvrt: ${p.county}`
+          : `Pomoć: ${p.name} je u županiji ${p.county}`;
+      this.cb.onToast?.(whereMsg, 'info', 2800);
     } else {
       this.currentMisses = Math.max(this.currentMisses, 3);
       this.map.setFeatureState(p.id, 'state-flash-target');
       this.map.setBeacon(p.id, 'red');
-      this.map.zoomToFeature(p.id, true, 6.5);
-      this.cb.onToast?.(`Označena općina: ${p.name}`, 'info', 2200);
+      this.map.zoomToFeature(p.id, true, this.dataset === 'zagreb' ? 12 : 6.5);
+      this.cb.onToast?.(`Označeno: ${p.name}`, 'info', 2200);
     }
     this.cb.onUpdateUI?.(this.getSnapshot());
   }

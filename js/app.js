@@ -1,6 +1,7 @@
-// Main Application Controller for Hrvatske općine (428 općina) Quiz
+// Main Application Controller for Hrvatska (428 općina, 128 gradova) & Zagreb ulice (Top 1000)
 
 import { CroatiaMap } from './map.js';
+import { ZagrebMap } from './zagrebMap.js';
 import { QuizEngine } from './quiz.js';
 import {
   clearAllProgress,
@@ -17,12 +18,16 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const state = {
   settings: loadSettings(),
   progress: loadProgress(),
+  world: 'croatia', // 'croatia' | 'zagreb'
   dataset: 'opcine', // 'opcine' | 'gradovi' | 'all-jls'
+  zagrebTier: 150, // 50 | 150 | 500 | 1000
   mode: 'pinpoint', // 'pinpoint' | 'type-target' | 'type-free' | 'learn'
-  scope: 'all', // 'all' | countyId (1..21)
+  scope: 'all', // 'all' | countyId (1..21) | districtId (1..17)
   allCounties: [],
-  counties: [],
+  counties: [], // active region list (counties for HR, 17 districts for ZG)
   orderedCounties: [],
+  zagrebDistricts: [],
+  zagrebLoaded: false,
   lastResult: null,
   toastTimer: null,
 };
@@ -32,7 +37,6 @@ const DATASET_META = {
     total: 428,
     pluralGen: 'općina',
     singularAcc: 'općinu',
-    nounCap: 'Općina',
     contextLbl: 'Grad (orijentir)',
     activeLbl: 'Općina (kviz)',
     countiesCountLabel: '20 županija',
@@ -41,7 +45,6 @@ const DATASET_META = {
     total: 128,
     pluralGen: 'gradova',
     singularAcc: 'grad',
-    nounCap: 'Grad',
     contextLbl: 'Općina (orijentir)',
     activeLbl: 'Grad (kviz)',
     countiesCountLabel: '21 županija (s Gradom Zagrebom)',
@@ -50,53 +53,76 @@ const DATASET_META = {
     total: 556,
     pluralGen: 'općina i gradova',
     singularAcc: 'općinu ili grad',
-    nounCap: 'Općina / grad',
     contextLbl: '',
     activeLbl: 'Općina i grad (kviz)',
     countiesCountLabel: '21 županija',
   },
+  zagreb: {
+    total: 150,
+    pluralGen: 'ulica',
+    singularAcc: 'ulicu',
+    contextLbl: 'Sava / tramvaj / parkovi',
+    activeLbl: 'Aktivna ulica (kviz)',
+    countiesCountLabel: '17 gradskih četvrti',
+  },
 };
 
+let hrMap = null;
+let zgMap = null;
+let activeMap = null;
+let quiz = null;
+
+function isZagreb() {
+  return state.world === 'zagreb';
+}
+
 function dsMeta() {
+  if (isZagreb()) {
+    return { ...DATASET_META.zagreb, total: state.zagrebTier };
+  }
   return DATASET_META[state.dataset] || DATASET_META.opcine;
 }
 
-function getCountyItemCount(county) {
-  if (state.dataset === 'opcine') return county.opcineCount;
-  if (state.dataset === 'gradovi') return county.gradoviCount;
-  return county.opcineCount + county.gradoviCount;
+function getRegionItemCount(region) {
+  if (isZagreb()) {
+    return region.streets.filter((f) => f.properties.rank <= state.zagrebTier).length;
+  }
+  if (state.dataset === 'opcine') return region.opcineCount;
+  if (state.dataset === 'gradovi') return region.gradoviCount;
+  return region.opcineCount + region.gradoviCount;
 }
 
-function getCountyFeatures(county) {
-  if (state.dataset === 'opcine') return county.opcine;
-  if (state.dataset === 'gradovi') return county.gradovi;
-  return [...county.opcine, ...county.gradovi];
+function getRegionFeatures(region) {
+  if (isZagreb()) {
+    return region.streets.filter((f) => f.properties.rank <= state.zagrebTier);
+  }
+  if (state.dataset === 'opcine') return region.opcine;
+  if (state.dataset === 'gradovi') return region.gradovi;
+  return [...region.opcine, ...region.gradovi];
 }
 
-function getCountiesForDataset() {
-  return state.allCounties.filter((c) => getCountyItemCount(c) > 0);
+function getRegionsForCurrentView() {
+  if (isZagreb()) {
+    return state.zagrebDistricts;
+  }
+  return state.allCounties.filter((c) => getRegionItemCount(c) > 0);
 }
-
-let map = null;
-let quiz = null;
 
 async function bootstrap() {
   applyTheme(state.settings.theme);
   syncSettingsControls();
 
-  map = new CroatiaMap('#map-svg', '#map-viewport', {
-    onFeatureClick: (feature) => {
-      quiz.handleMapClick(feature);
-    },
-    onFeatureHover: (feature, event) => {
-      handleHoverTooltip(feature, event);
-    },
-    onFeatureLeave: () => {
-      hideTooltip();
-    },
-  });
+  const mapCallbacks = {
+    onFeatureClick: (feature) => quiz.handleMapClick(feature),
+    onFeatureHover: (feature, event) => handleHoverTooltip(feature, event),
+    onFeatureLeave: () => hideTooltip(),
+  };
 
-  quiz = new QuizEngine(map, {
+  hrMap = new CroatiaMap('#map-svg', '#map-viewport', mapCallbacks);
+  zgMap = new ZagrebMap('#map-svg-zagreb', '#map-viewport', mapCallbacks);
+  activeMap = hrMap;
+
+  quiz = new QuizEngine(hrMap, {
     onTick: (timeText) => {
       $('#stat-timer').textContent = timeText;
     },
@@ -113,25 +139,75 @@ async function bootstrap() {
   });
 
   try {
-    const info = await map.init('data/croatia_jls.topo.json');
+    const info = await hrMap.init('data/croatia_jls.topo.json');
     state.allCounties = info.allCounties;
     state.dataset = state.settings.dataset || 'opcine';
-    state.counties = getCountiesForDataset();
-    map.setDataset(state.dataset);
-    syncDatasetUI();
-    applyMapSettings();
-    sortAndRenderCounties();
-    updateMasterySummary();
+    state.zagrebTier = state.settings.zagrebTier || 150;
+    hrMap.setDataset(state.dataset);
+
     bindEvents();
 
-    $('#map-loading').classList.add('hidden');
-
-    // Start in Whole Croatia Pinpoint mode ready to play immediately
-    selectScope('all', false);
+    // Check URL hash (#zagreb) or saved preference
+    const startZagreb = window.location.hash === '#zagreb';
+    if (startZagreb) {
+      await selectWorld('zagreb', false);
+    } else {
+      state.world = 'croatia';
+      state.counties = getRegionsForCurrentView();
+      syncWorldAndDatasetUI();
+      applyMapSettings();
+      sortAndRenderCounties();
+      updateMasterySummary();
+      $('#map-loading').classList.add('hidden');
+      selectScope('all', false);
+    }
   } catch (err) {
     $('#map-loading').innerHTML = `<div style="color:#fecaca">Greška pri učitavanju karte: ${err.message}</div>`;
     console.error(err);
   }
+}
+
+async function selectWorld(world, updateHash = true) {
+  state.world = world;
+  state.settings.world = world;
+  saveSettings(state.settings);
+
+  if (updateHash) {
+    const targetHash = world === 'zagreb' ? '#zagreb' : '';
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, '', targetHash || window.location.pathname);
+    }
+  }
+
+  // Toggle SVG viewports
+  $('#map-svg').classList.toggle('hidden', world !== 'croatia');
+  $('#map-svg-zagreb').classList.toggle('hidden', world !== 'zagreb');
+  $('#map-viewport').classList.toggle('zagreb-mode', world === 'zagreb');
+
+  if (world === 'zagreb') {
+    if (!state.zagrebLoaded) {
+      $('#map-loading').classList.remove('hidden');
+      $('#map-loading div:last-child').textContent = 'Učitavanje karte Zagreba (Top 1000 ulica i 17 četvrti)...';
+      const zgInfo = await zgMap.init('data/zagreb_streets.json');
+      state.zagrebDistricts = zgInfo.districts;
+      state.zagrebLoaded = true;
+      $('#map-loading').classList.add('hidden');
+    }
+    activeMap = zgMap;
+  } else {
+    activeMap = hrMap;
+    $('#map-loading').classList.add('hidden');
+  }
+
+  quiz.setMap(activeMap);
+  state.scope = 'all';
+  state.counties = getRegionsForCurrentView();
+
+  syncWorldAndDatasetUI();
+  applyMapSettings();
+  sortAndRenderCounties();
+  updateMasterySummary();
+  selectScope('all', false);
 }
 
 function applyTheme(theme) {
@@ -157,10 +233,10 @@ function syncSettingsControls() {
 function applyMapSettings() {
   const s = state.settings;
   const isLearn = state.mode === 'learn';
-  map.setLayerOptions({
+  activeMap.setLayerOptions({
     countyBorders: s.countyBorders,
     muniBorders: s.muniBorders,
-    cityLandmarks: isLearn ? $('#chk-learn-cities').checked : s.cityLandmarks,
+    cityLandmarks: isLearn ? $('#chk-learn-cities').checked : isZagreb() ? true : s.cityLandmarks,
     countyLabels: s.countyLabels,
     showAllOpcineLabels: isLearn ? $('#chk-learn-labels').checked : false,
     showSolvedLabels: !!s.showSolvedLabels,
@@ -172,9 +248,9 @@ function getOrderedCounties() {
   const list = [...state.counties];
   const sort = state.settings.countySort;
   if (sort === 'easiest') {
-    list.sort((a, b) => getCountyItemCount(a) - getCountyItemCount(b) || a.id - b.id);
+    list.sort((a, b) => getRegionItemCount(a) - getRegionItemCount(b) || a.id - b.id);
   } else if (sort === 'hardest') {
-    list.sort((a, b) => getCountyItemCount(b) - getCountyItemCount(a) || a.id - b.id);
+    list.sort((a, b) => getRegionItemCount(b) - getRegionItemCount(a) || a.id - b.id);
   } else if (sort === 'alpha') {
     list.sort((a, b) => a.name.localeCompare(b.name, 'hr'));
   } else {
@@ -184,19 +260,66 @@ function getOrderedCounties() {
 }
 
 function getScopeKey(scope) {
+  if (isZagreb()) {
+    const base = scope === 'all' ? 'all' : `dist_${scope}`;
+    return `zagreb_t${state.zagrebTier}:${base}`;
+  }
   const base = scope === 'all' ? 'all' : `county_${scope}`;
-  // Preserve original unprefixed keys for opcine so existing progress is kept
+  // Preserve original unprefixed keys for opcine so existing user progress is kept
   return state.dataset === 'opcine' ? base : `${state.dataset}:${base}`;
 }
 
-function syncDatasetUI() {
+function syncWorldAndDatasetUI() {
+  const zg = isZagreb();
   const meta = dsMeta();
-  $$('.ds-btn').forEach((btn) => {
-    const active = btn.dataset.dataset === state.dataset;
+
+  $$('.world-btn').forEach((btn) => {
+    const active = btn.dataset.world === state.world;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
   });
-  $('#scope-all-count').textContent = `${meta.total} ${meta.pluralGen}`;
+
+  $('#hr-dataset-switcher').classList.toggle('hidden', zg);
+  $('#zg-tier-switcher').classList.toggle('hidden', !zg);
+
+  if (zg) {
+    $$('.tier-btn').forEach((btn) => {
+      const active = Number(btn.dataset.tier) === state.zagrebTier;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $('#brand-title').textContent = 'Zagreb — Ulica Guesser';
+    $('#brand-sub').textContent = `Top ${state.zagrebTier} ulica · 17 gradskih četvrti`;
+    $('#scope-all-title').textContent = '🏙️ Cijeli Zagreb';
+    $('#scope-all-count').textContent = `Top ${state.zagrebTier} ulica`;
+    $('#county-section-title').textContent = 'Uči po četvrtima redom';
+    $('#legend-border-lbl').textContent = 'Granica četvrti';
+    $('#btn-zoom-croatia').textContent = '🏙️';
+    $('#btn-zoom-croatia').title = 'Prikaži cijeli Zagreb';
+    $('#learn-info-text').textContent =
+      'Klikni ili prijeđi mišem preko ulice za rang, četvrt i duljinu. Klikni bilo koju četvrt lijevo za zumiranje.';
+    $('#lbl-learn-primary').textContent = 'Imena ulica';
+    $('#lbl-learn-secondary').textContent = 'Tramvaj mreža';
+  } else {
+    $$('.ds-btn').forEach((btn) => {
+      const active = btn.dataset.dataset === state.dataset;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $('#brand-title').textContent = 'Hrvatska — Kviz karte';
+    $('#brand-sub').textContent = '428 općina · 128 gradova · 21 županija';
+    $('#scope-all-title').textContent = '🇭🇷 Cijela Hrvatska';
+    $('#scope-all-count').textContent = `${meta.total} ${meta.pluralGen}`;
+    $('#county-section-title').textContent = 'Uči po županijama redom';
+    $('#legend-border-lbl').textContent = 'Granica županije';
+    $('#btn-zoom-croatia').textContent = '🇭🇷';
+    $('#btn-zoom-croatia').title = 'Prikaži cijelu Hrvatsku';
+    $('#learn-info-text').textContent =
+      'Klikni ili prijeđi mišem preko općine/grada za detalje. Klikni bilo koju županiju lijevo za zumiranje.';
+    $('#lbl-learn-primary').textContent = 'Imena općina';
+    $('#lbl-learn-secondary').textContent = 'Imena gradova';
+  }
+
   $('#legend-active-lbl').textContent = meta.activeLbl;
   if (meta.contextLbl) {
     $('#legend-context-wrap').classList.remove('hidden');
@@ -204,6 +327,7 @@ function syncDatasetUI() {
   } else {
     $('#legend-context-wrap').classList.add('hidden');
   }
+
   const sortOfficialOpt = $('#county-sort option[value="official"]');
   if (sortOfficialOpt) {
     sortOfficialOpt.textContent = `Redom (1–${state.counties.length})`;
@@ -211,21 +335,42 @@ function syncDatasetUI() {
 }
 
 function selectDataset(dataset) {
-  if (state.dataset === dataset) return;
+  if (isZagreb() || state.dataset === dataset) return;
   state.dataset = dataset;
   state.settings.dataset = dataset;
   saveSettings(state.settings);
 
-  state.counties = getCountiesForDataset();
-  map.setDataset(dataset);
-  syncDatasetUI();
+  state.counties = getRegionsForCurrentView();
+  hrMap.setDataset(dataset);
+  syncWorldAndDatasetUI();
 
-  // If current scope doesn't exist in new dataset (e.g. Grad Zagreb when switching to Općine), fall back to 'all'
   if (state.scope !== 'all' && !state.counties.some((c) => c.id === state.scope)) {
     state.scope = 'all';
-    map.setScope('all', true);
+    hrMap.setScope('all', true);
   }
 
+  sortAndRenderCounties();
+  updateMasterySummary();
+  updateScopeHeader();
+  startCurrentQuiz();
+}
+
+function selectZagrebTier(tier) {
+  if (!isZagreb() || state.zagrebTier === tier) return;
+  state.zagrebTier = tier;
+  state.settings.zagrebTier = tier;
+  saveSettings(state.settings);
+
+  // If currently focused on a district that has 0 streets in the lower tier, bounce back to 'all'
+  if (state.scope !== 'all') {
+    const dist = state.zagrebDistricts.find((d) => d.id === state.scope);
+    if (!dist || getRegionItemCount(dist) === 0) {
+      state.scope = 'all';
+    }
+  }
+
+  syncWorldAndDatasetUI();
+  zgMap.setScopeAndTier(state.scope, state.zagrebTier, true);
   sortAndRenderCounties();
   updateMasterySummary();
   updateScopeHeader();
@@ -240,8 +385,8 @@ function getBestTypingScore(scopeProgress) {
   return best >= 0 ? best : null;
 }
 
-function isCountyMastered(countyId) {
-  const sp = state.progress[getScopeKey(countyId)];
+function isRegionMastered(regionId) {
+  const sp = state.progress[getScopeKey(regionId)];
   if (!sp) return false;
   const pin = sp.pinpoint?.bestScore ?? 0;
   const typ = getBestTypingScore(sp) ?? 0;
@@ -257,7 +402,8 @@ function sortAndRenderCounties() {
     const sp = state.progress[getScopeKey(c.id)] || {};
     const pinScore = sp.pinpoint?.bestScore;
     const typScore = getBestTypingScore(sp);
-    const mastered = isCountyMastered(c.id);
+    const cnt = getRegionItemCount(c);
+    const mastered = cnt > 0 && isRegionMastered(c.id);
 
     const btn = document.createElement('button');
     btn.className = `county-item${state.scope === c.id ? ' active' : ''}${mastered ? ' mastered' : ''}`;
@@ -276,17 +422,30 @@ function sortAndRenderCounties() {
           <span class="score-chip ${typClass}" title="Najbolji Typing rezultat">⌨️ ${typScore != null ? typScore + '%' : '—'}</span>
         </div>
       </div>
-      <span class="county-count-pill">${getCountyItemCount(c)}</span>
+      <span class="county-count-pill">${cnt}</span>
     `;
 
     btn.addEventListener('click', () => {
+      if (isZagreb() && cnt === 0) {
+        // Automatically bump to the lowest tier that contains streets for this district
+        for (const t of [150, 500, 1000]) {
+          if (c.streets.some((f) => f.properties.rank <= t)) {
+            state.zagrebTier = t;
+            state.settings.zagrebTier = t;
+            saveSettings(state.settings);
+            syncWorldAndDatasetUI();
+            showToast(`Prebačeno na Top ${t} za četvrt ${c.name}`, 'info', 2200);
+            break;
+          }
+        }
+      }
       selectScope(c.id, true);
     });
 
     container.appendChild(btn);
   });
 
-  // Update Whole Croatia scores subtitle
+  // Update "All" button summary
   const meta = dsMeta();
   const allProg = state.progress[getScopeKey('all')] || {};
   const allPin = allProg.pinpoint?.bestScore;
@@ -294,44 +453,61 @@ function sortAndRenderCounties() {
   $('#scope-all-scores').textContent =
     allPin != null || allTyp != null
       ? `📍 ${allPin != null ? allPin + '%' : '—'}  ·  ⌨️ ${allTyp != null ? allTyp + '%' : '—'}`
+      : isZagreb()
+      ? `Najvažnijih ${state.zagrebTier} ulica u Zagrebu`
       : `Sve županije odjednom (${meta.total} ${meta.pluralGen})`;
   $('#btn-scope-all').classList.toggle('active', state.scope === 'all');
 }
 
 function updateMasterySummary() {
   const meta = dsMeta();
-  let masteredCounties = 0;
+  const regionsWithItems = state.counties.filter((c) => getRegionItemCount(c) > 0);
+  let masteredRegions = 0;
   let masteredItems = 0;
-  for (const c of state.counties) {
-    if (isCountyMastered(c.id)) {
-      masteredCounties++;
-      masteredItems += getCountyItemCount(c);
+  for (const c of regionsWithItems) {
+    if (isRegionMastered(c.id)) {
+      masteredRegions++;
+      masteredItems += getRegionItemCount(c);
     }
   }
-  const pct = Math.round((masteredItems / meta.total) * 100);
-  $('#overall-mastery-text').textContent = `${masteredCounties} / ${state.counties.length} županija`;
+  const regionWord = isZagreb() ? 'četvrti' : 'županija';
+  const denom = isZagreb() ? regionsWithItems.length || 17 : meta.total;
+  const pct = isZagreb()
+    ? Math.round((masteredRegions / Math.max(1, regionsWithItems.length)) * 100)
+    : Math.round((masteredItems / Math.max(1, denom)) * 100);
+
+  $('#overall-mastery-text').textContent = `${masteredRegions} / ${regionsWithItems.length} ${regionWord}`;
   $('#overall-mastery-bar').style.width = `${pct}%`;
-  $('#overall-opcine-text').textContent = `${masteredItems} / ${meta.total} ${meta.pluralGen} savladano (≥90%)`;
+  $('#overall-opcine-text').textContent = isZagreb()
+    ? `Razina Top ${state.zagrebTier} · savladano ≥90% po četvrti`
+    : `${masteredItems} / ${meta.total} ${meta.pluralGen} savladano (≥90%)`;
 }
 
 function getActiveFeatures() {
+  if (isZagreb()) {
+    return zgMap.getStreetsForScopeAndTier(state.scope, state.zagrebTier);
+  }
   if (state.scope === 'all') {
-    if (state.dataset === 'opcine') return map.opcineFeatures;
-    if (state.dataset === 'gradovi') return map.gradoviFeatures;
-    return map.jlsFeatures;
+    if (state.dataset === 'opcine') return hrMap.opcineFeatures;
+    if (state.dataset === 'gradovi') return hrMap.gradoviFeatures;
+    return hrMap.jlsFeatures;
   }
   const county = state.counties.find((c) => c.id === state.scope);
-  return county ? getCountyFeatures(county) : [];
+  return county ? getRegionFeatures(county) : [];
 }
 
 function selectScope(scope, animate = true) {
   state.scope = scope;
-  map.setScope(scope, animate);
+  if (isZagreb()) {
+    zgMap.setScopeAndTier(scope, state.zagrebTier, animate);
+  } else {
+    hrMap.setScope(scope, animate);
+  }
   sortAndRenderCounties();
+  updateMasterySummary();
   updateScopeHeader();
   startCurrentQuiz();
 
-  // Scroll active county into view in sidebar
   if (scope !== 'all') {
     const activeEl = $(`.county-item[data-county-id="${scope}"]`);
     activeEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -361,7 +537,7 @@ function startCurrentQuiz(customFeatures = null) {
 
   quiz.start({
     mode: state.mode,
-    dataset: state.dataset,
+    dataset: isZagreb() ? 'zagreb' : state.dataset,
     scope: state.scope,
     features,
     settings: state.settings,
@@ -380,7 +556,6 @@ function configureModeBars() {
   $('#pinpoint-helpers').classList.toggle('hidden', m !== 'pinpoint');
   $('#hud-prompt-box').classList.toggle('hidden', m === 'learn');
 
-  // Typing bar mode-specific buttons
   $('#btn-type-hint').classList.toggle('hidden', m !== 'type-target');
   $('#btn-type-skip').classList.toggle('hidden', m !== 'type-target');
   $('#btn-type-giveup').classList.toggle('hidden', m !== 'type-free');
@@ -393,9 +568,16 @@ function configureModeBars() {
   const inp = $('#typing-input');
   const meta = dsMeta();
   if (m === 'type-target') {
-    inp.placeholder = `Upiši naziv plavo označenog (${meta.singularAcc})...`;
+    inp.placeholder = isZagreb()
+      ? 'Upiši naziv plavo označene ulice (npr. Vukovarska, Ilica, Tkalčićeva)...'
+      : `Upiši naziv plavo označenog (${meta.singularAcc})...`;
   } else if (m === 'type-free') {
-    if (state.dataset === 'opcine') {
+    if (isZagreb()) {
+      inp.placeholder =
+        state.scope === 'all'
+          ? `Upiši bilo koju ulicu iz Top ${state.zagrebTier} (npr. Ilica, Savska, Vukovarska)...`
+          : 'Upiši ulice u ovoj gradskoj četvrti...';
+    } else if (state.dataset === 'opcine') {
       inp.placeholder =
         state.scope === 'all'
           ? 'Upiši bilo koju od 428 hrvatskih općina...'
@@ -418,24 +600,31 @@ function updateScopeHeader() {
   const meta = dsMeta();
   const idx = state.orderedCounties.findIndex((c) => c.id === state.scope);
   if (state.scope === 'all') {
-    $('#hud-scope-title').textContent = 'Cijela Hrvatska';
-    $('#hud-scope-sub').textContent = `${meta.total} ${meta.pluralGen} · ${meta.countiesCountLabel}`;
+    $('#hud-scope-title').textContent = isZagreb() ? 'Grad Zagreb' : 'Cijela Hrvatska';
+    $('#hud-scope-sub').textContent = isZagreb()
+      ? `Top ${state.zagrebTier} najvažnijih ulica · 17 gradskih četvrti`
+      : `${meta.total} ${meta.pluralGen} · ${meta.countiesCountLabel}`;
     $('#btn-prev-county').disabled = true;
     $('#btn-next-county').disabled = false;
-    $('#btn-next-county').title = `Kreni od 1. županije (${state.orderedCounties[0]?.shortName || ''})`;
+    $('#btn-next-county').title = isZagreb()
+      ? `Kreni od 1. četvrti (${state.orderedCounties[0]?.shortName || ''})`
+      : `Kreni od 1. županije (${state.orderedCounties[0]?.shortName || ''})`;
   } else {
     const c = state.orderedCounties[idx];
-    const cnt = getCountyItemCount(c);
+    const cnt = getRegionItemCount(c);
     let subDetail = '';
-    if (state.dataset === 'opcine') {
+    if (isZagreb()) {
+      subDetail = `${cnt} ulica iz Top ${state.zagrebTier}`;
+    } else if (state.dataset === 'opcine') {
       subDetail = `${c.opcineCount} općina (${c.gradoviCount} gradova kao orijentir)`;
     } else if (state.dataset === 'gradovi') {
       subDetail = `${c.gradoviCount} gradova${c.opcineCount ? ` (${c.opcineCount} općina kao orijentir)` : ''}`;
     } else {
       subDetail = `${cnt} JLS (${c.opcineCount} općina + ${c.gradoviCount} gradova)`;
     }
+    const unitLabel = isZagreb() ? 'Četvrt' : 'Županija';
     $('#hud-scope-title').textContent = c.name;
-    $('#hud-scope-sub').textContent = `Županija ${idx + 1} / ${state.orderedCounties.length} · ${subDetail}`;
+    $('#hud-scope-sub').textContent = `${unitLabel} ${idx + 1} / ${state.orderedCounties.length} · ${subDetail}`;
     $('#btn-prev-county').disabled = idx <= 0;
     $('#btn-next-county').disabled = idx >= state.orderedCounties.length - 1;
     $('#btn-prev-county').title = idx > 0 ? `Prethodna: ${state.orderedCounties[idx - 1].shortName}` : '';
@@ -447,12 +636,22 @@ function updateScopeHeader() {
 function stepCounty(delta) {
   if (state.scope === 'all') {
     if (delta > 0 && state.orderedCounties.length > 0) {
-      selectScope(state.orderedCounties[0].id, true);
+      const firstValid = state.orderedCounties.find((c) => getRegionItemCount(c) > 0) || state.orderedCounties[0];
+      selectScope(firstValid.id, true);
     }
     return;
   }
   const idx = state.orderedCounties.findIndex((c) => c.id === state.scope);
-  const nextIdx = idx + delta;
+  let nextIdx = idx + delta;
+  // In Zagreb mode, skip empty districts in the current tier
+  while (
+    isZagreb() &&
+    nextIdx >= 0 &&
+    nextIdx < state.orderedCounties.length &&
+    getRegionItemCount(state.orderedCounties[nextIdx]) === 0
+  ) {
+    nextIdx += delta;
+  }
   if (nextIdx >= 0 && nextIdx < state.orderedCounties.length) {
     selectScope(state.orderedCounties[nextIdx].id, true);
   }
@@ -471,38 +670,38 @@ function renderHudAndDrawer(snap) {
     $('#prompt-target').textContent = snap.finished ? 'Završeno!' : snap.promptText || '—';
   } else if (snap.mode === 'type-target') {
     $('#prompt-label').textContent = `Upiši ${meta.singularAcc}:`;
-    const countyInfo =
+    const regionInfo =
       snap.currentTarget && state.scope === 'all'
         ? `(${snap.currentTarget.properties.countyShort})`
         : 'Pogledaj plavo na karti';
-    $('#prompt-target').textContent = snap.finished ? 'Završeno!' : countyInfo;
+    $('#prompt-target').textContent = snap.finished ? 'Završeno!' : regionInfo;
   } else if (snap.mode === 'type-free') {
     $('#prompt-label').textContent = 'Slobodni upis:';
     const rem = snap.total - snap.solved;
-    $('#prompt-target').textContent = snap.finished
-      ? 'Završeno!'
-      : `Ostalo još ${rem}`;
+    $('#prompt-target').textContent = snap.finished ? 'Završeno!' : `Ostalo još ${rem}`;
     renderChecklist(snap);
   }
 }
 
 function renderChecklist(snap) {
   const list = $('#checklist-items');
-  const meta = dsMeta();
   const hdrTitle = $('#checklist-drawer .checklist-header strong');
   if (hdrTitle) {
-    hdrTitle.textContent =
-      state.dataset === 'opcine'
-        ? 'Popis općina'
-        : state.dataset === 'gradovi'
-        ? 'Popis gradova'
-        : 'Popis općina i gradova';
+    hdrTitle.textContent = isZagreb()
+      ? 'Popis ulica'
+      : state.dataset === 'opcine'
+      ? 'Popis općina'
+      : state.dataset === 'gradovi'
+      ? 'Popis gradova'
+      : 'Popis općina i gradova';
   }
   $('#checklist-counter').textContent = `${snap.solved} / ${snap.total}`;
 
-  // Sort alphabetically by Croatian name
+  // For Zagreb sort by rank (#1, #2...), for Croatia sort alphabetically
   const sorted = [...snap.allTargets].sort((a, b) =>
-    a.properties.name.localeCompare(b.properties.name, 'hr')
+    isZagreb()
+      ? a.properties.rank - b.properties.rank
+      : a.properties.name.localeCompare(b.properties.name, 'hr')
   );
 
   list.innerHTML = '';
@@ -510,25 +709,30 @@ function renderChecklist(snap) {
     const p = f.properties;
     const entry = snap.solvedMap.get(p.id);
     const row = document.createElement('div');
+    const prefix = isZagreb() ? `#${p.rank} ` : '';
     const suffix =
-      snap.duplicateNames?.has(p.name)
+      !isZagreb() && snap.duplicateNames?.has(p.name)
         ? state.dataset === 'all-jls'
           ? ` (${p.type === 'grad' ? 'Grad' : 'Općina'}, ${p.countyShort})`
           : ` (${p.countyShort})`
         : '';
     if (entry && entry.state !== 'state-fail') {
       row.className = 'chk-row solved';
-      row.innerHTML = `<span>✓ ${p.name}${suffix}</span>`;
+      row.innerHTML = `<span>✓ ${prefix}${p.name}${suffix}</span>`;
     } else if (entry && entry.state === 'state-fail') {
       row.className = 'chk-row missed';
-      row.innerHTML = `<span>✕ ${p.name}${suffix}</span>`;
+      row.innerHTML = `<span>✕ ${prefix}${p.name}${suffix}</span>`;
     } else {
       row.className = 'chk-row pending';
-      const hint = state.scope === 'all' ? p.countyShort : '••••••••';
+      const hint = isZagreb()
+        ? `#${p.rank} · ${p.countyShort}`
+        : state.scope === 'all'
+        ? p.countyShort
+        : '••••••••';
       row.innerHTML = `<span>${hint}</span>`;
     }
     row.addEventListener('click', () => {
-      if (entry) map.zoomToFeature(p.id, true, 7);
+      if (entry) activeMap.zoomToFeature(p.id, true, isZagreb() ? 13 : 7);
     });
     list.appendChild(row);
   }
@@ -537,7 +741,6 @@ function renderChecklist(snap) {
 function handleQuizComplete(res) {
   state.lastResult = res;
 
-  // Save best score only for full runs (not partial mistake-retry runs)
   if (!res.isCustomRetry) {
     state.progress = saveRunResult(getScopeKey(res.scope), res.mode, res.scorePct, res.timeSec);
     sortAndRenderCounties();
@@ -547,24 +750,26 @@ function handleQuizComplete(res) {
   const meta = dsMeta();
   const scopeTitle =
     res.scope === 'all'
-      ? `Cijela Hrvatska (${meta.total} ${meta.pluralGen})`
+      ? isZagreb()
+        ? `Grad Zagreb (Top ${state.zagrebTier} ulica)`
+        : `Cijela Hrvatska (${meta.total} ${meta.pluralGen})`
       : state.counties.find((c) => c.id === res.scope)?.name || '';
 
   const modeLabel =
     res.mode === 'pinpoint'
       ? 'Pinpoint kviz'
       : res.mode === 'type-target'
-      ? 'Typing (označena općina)'
+      ? 'Typing (označeno na karti)'
       : 'Slobodni upis';
 
-  $('#result-badge').textContent = res.scorePct === 100 ? '🏆' : res.scorePct >= 90 ? '🌟' : res.scorePct >= 70 ? '👏' : '🧭';
+  $('#result-badge').textContent =
+    res.scorePct === 100 ? '🏆' : res.scorePct >= 90 ? '🌟' : res.scorePct >= 70 ? '👏' : '🧭';
   $('#result-title').textContent = res.scorePct >= 90 ? 'Odličan rezultat!' : 'Kviz završen!';
   $('#result-subtitle').textContent = `${scopeTitle} · ${modeLabel}`;
   $('#res-score').textContent = `${res.scorePct}%`;
   $('#res-time').textContent = formatTime(res.timeSec);
   $('#res-first-try').textContent = `${res.firstTryCount} / ${res.total}`;
 
-  // Mistakes list
   const mWrap = $('#res-mistakes-wrap');
   const mList = $('#res-mistakes-list');
   const retryBtn = $('#btn-res-retry-mistakes');
@@ -580,7 +785,6 @@ function handleQuizComplete(res) {
     retryBtn.classList.add('hidden');
   }
 
-  // Switch mode CTA
   const switchBtn = $('#btn-res-switch-mode');
   if (res.mode === 'pinpoint') {
     switchBtn.textContent = '🎯 Probaj Upiši označenu';
@@ -590,19 +794,28 @@ function handleQuizComplete(res) {
     switchBtn.dataset.targetMode = 'pinpoint';
   }
 
-  // Next County CTA
   const nextBtn = $('#btn-res-next-county');
   if (res.scope === 'all') {
-    nextBtn.textContent = `Uči od 1. županije →`;
+    nextBtn.textContent = isZagreb() ? 'Uči od 1. četvrti →' : 'Uči od 1. županije →';
     nextBtn.classList.remove('hidden');
   } else {
     const idx = state.orderedCounties.findIndex((c) => c.id === res.scope);
-    if (idx >= 0 && idx < state.orderedCounties.length - 1) {
-      const nextCounty = state.orderedCounties[idx + 1];
-      nextBtn.textContent = `Sljedeća: ${nextCounty.shortName} →`;
+    let nextIdx = idx + 1;
+    while (
+      isZagreb() &&
+      nextIdx < state.orderedCounties.length &&
+      getRegionItemCount(state.orderedCounties[nextIdx]) === 0
+    ) {
+      nextIdx++;
+    }
+    if (idx >= 0 && nextIdx < state.orderedCounties.length) {
+      const nextRegion = state.orderedCounties[nextIdx];
+      nextBtn.textContent = `Sljedeća: ${nextRegion.shortName} →`;
       nextBtn.classList.remove('hidden');
     } else {
-      nextBtn.textContent = `🇭🇷 Testiraj cijelu Hrvatsku (${meta.total})`;
+      nextBtn.textContent = isZagreb()
+        ? `🏙️ Testiraj cijeli Zagreb (Top ${state.zagrebTier})`
+        : `🇭🇷 Testiraj cijelu Hrvatsku (${meta.total})`;
       nextBtn.classList.remove('hidden');
     }
   }
@@ -610,43 +823,62 @@ function handleQuizComplete(res) {
   $('#result-modal').classList.remove('hidden');
 }
 
-// Tooltip handling (Learn mode + hover over already solved or cities when landmarks enabled)
 function handleHoverTooltip(feature, event) {
   const p = feature.properties;
   const isLearn = state.mode === 'learn';
   const isSolved = quiz.solvedMap.has(p.id);
-  const showCityHint = state.dataset === 'opcine' && p.type === 'grad' && state.settings.cityLandmarks;
+  const showCityHint =
+    !isZagreb() && state.dataset === 'opcine' && p.type === 'grad' && state.settings.cityLandmarks;
 
   if (!isLearn && !isSolved && !showCityHint) {
     hideTooltip();
     return;
   }
 
-  if (state.scope !== 'all' && p.countyId !== state.scope && !isLearn) {
-    hideTooltip();
-    return;
+  if (state.scope !== 'all' && !isLearn) {
+    if (isZagreb()) {
+      if (!p.districts.includes(state.scope)) {
+        hideTooltip();
+        return;
+      }
+    } else if (p.countyId !== state.scope) {
+      hideTooltip();
+      return;
+    }
   }
 
   const tt = $('#map-tooltip');
-  const badge =
-    p.type === 'opcina'
-      ? '<span class="tt-badge opc">Općina</span>'
-      : '<span class="tt-badge grad">Grad</span>';
-
-  tt.innerHTML = `
-    <div class="tt-title">${p.name}${badge}</div>
-    <div class="tt-county">${p.county}</div>
-    <div class="tt-stats">
-      <span>👥 ${p.pop.toLocaleString('hr-HR')}</span>
-      <span>📐 ${p.area} km²</span>
-    </div>
-  `;
+  if (p.type === 'ulica') {
+    const lenStr = p.len >= 1000 ? `${(p.len / 1000).toFixed(1)} km` : `${p.len} m`;
+    const tramBadge = p.tram ? '<span class="tt-badge opc">🚋 Tramvaj</span>' : '';
+    tt.innerHTML = `
+      <div class="tt-title">${p.name}<span class="tt-badge grad">#${p.rank}</span>${tramBadge}</div>
+      <div class="tt-county">${p.county}</div>
+      <div class="tt-stats">
+        <span>🛣️ ${p.hwLabel}</span>
+        <span>📏 ${lenStr}</span>
+      </div>
+    `;
+  } else {
+    const badge =
+      p.type === 'opcina'
+        ? '<span class="tt-badge opc">Općina</span>'
+        : '<span class="tt-badge grad">Grad</span>';
+    tt.innerHTML = `
+      <div class="tt-title">${p.name}${badge}</div>
+      <div class="tt-county">${p.county}</div>
+      <div class="tt-stats">
+        <span>👥 ${p.pop.toLocaleString('hr-HR')}</span>
+        <span>📐 ${p.area} km²</span>
+      </div>
+    `;
+  }
 
   const rect = $('#map-viewport').getBoundingClientRect();
   const x = event.clientX - rect.left + 14;
   const y = event.clientY - rect.top - 12;
-  tt.style.left = `${Math.min(rect.width - 230, Math.max(8, x))}px`;
-  tt.style.top = `${Math.min(rect.height - 86, Math.max(8, y))}px`;
+  tt.style.left = `${Math.min(rect.width - 245, Math.max(8, x))}px`;
+  tt.style.top = `${Math.min(rect.height - 92, Math.max(8, y))}px`;
   tt.classList.remove('hidden');
 }
 
@@ -665,21 +897,33 @@ function showToast(message, kind = 'info', duration = 1800) {
 }
 
 function bindEvents() {
-  // Sidebar toggle
   $('#btn-toggle-sidebar').addEventListener('click', () => {
     $('#sidebar').classList.toggle('collapsed');
   });
 
-  // Theme toggle
   $('#btn-theme').addEventListener('click', () => {
     state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
     applyTheme(state.settings.theme);
     saveSettings(state.settings);
   });
 
-  // Dataset switcher (Općine / Gradovi / Sve)
+  // World switcher (Hrvatska vs Zagreb ulice)
+  $$('.world-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.world !== state.world) {
+        selectWorld(btn.dataset.world, true);
+      }
+    });
+  });
+
+  // Croatia dataset switcher
   $$('.ds-btn').forEach((btn) => {
     btn.addEventListener('click', () => selectDataset(btn.dataset.dataset));
+  });
+
+  // Zagreb tier switcher (Top 50 / 150 / 500 / 1000)
+  $$('.tier-btn').forEach((btn) => {
+    btn.addEventListener('click', () => selectZagrebTier(Number(btn.dataset.tier)));
   });
 
   // Mode tabs
@@ -687,10 +931,10 @@ function bindEvents() {
     btn.addEventListener('click', () => selectMode(btn.dataset.mode));
   });
 
-  // Scope: All Croatia
+  // Scope: All
   $('#btn-scope-all').addEventListener('click', () => selectScope('all', true));
 
-  // County sort order
+  // Region sort order
   $('#county-sort').addEventListener('change', (e) => {
     state.settings.countySort = e.target.value;
     saveSettings(state.settings);
@@ -698,7 +942,7 @@ function bindEvents() {
     updateScopeHeader();
   });
 
-  // Prev / Next County stepper
+  // Prev / Next region stepper
   $('#btn-prev-county').addEventListener('click', () => stepCounty(-1));
   $('#btn-next-county').addEventListener('click', () => stepCounty(1));
 
@@ -706,9 +950,9 @@ function bindEvents() {
   $('#btn-restart').addEventListener('click', () => startCurrentQuiz());
 
   // Map zoom buttons
-  $('#btn-zoom-in').addEventListener('click', () => map.zoomBy(1.55));
-  $('#btn-zoom-out').addEventListener('click', () => map.zoomBy(1 / 1.55));
-  $('#btn-zoom-fit').addEventListener('click', () => map.fitActiveScope(true));
+  $('#btn-zoom-in').addEventListener('click', () => activeMap.zoomBy(1.6));
+  $('#btn-zoom-out').addEventListener('click', () => activeMap.zoomBy(1 / 1.6));
+  $('#btn-zoom-fit').addEventListener('click', () => activeMap.fitActiveScope(true));
   $('#btn-zoom-croatia').addEventListener('click', () => selectScope('all', true));
 
   // Pinpoint helpers
@@ -801,7 +1045,7 @@ function bindEvents() {
   bindSettingToggle('#opt-sound', 'sound', () => quiz.updateSettings(state.settings));
 
   $('#btn-reset-progress').addEventListener('click', () => {
-    if (confirm('Sigurno želiš obrisati sav spremljeni napredak za sve županije?')) {
+    if (confirm('Sigurno želiš obrisati sav spremljeni napredak?')) {
       clearAllProgress();
       state.progress = {};
       sortAndRenderCounties();
@@ -828,18 +1072,26 @@ function bindEvents() {
   $('#btn-res-next-county').addEventListener('click', () => {
     $('#result-modal').classList.add('hidden');
     if (state.scope === 'all') {
-      selectScope(state.orderedCounties[0].id, true);
+      stepCounty(1);
     } else {
       const idx = state.orderedCounties.findIndex((c) => c.id === state.scope);
-      if (idx >= 0 && idx < state.orderedCounties.length - 1) {
-        selectScope(state.orderedCounties[idx + 1].id, true);
+      let nextIdx = idx + 1;
+      while (
+        isZagreb() &&
+        nextIdx < state.orderedCounties.length &&
+        getRegionItemCount(state.orderedCounties[nextIdx]) === 0
+      ) {
+        nextIdx++;
+      }
+      if (idx >= 0 && nextIdx < state.orderedCounties.length) {
+        selectScope(state.orderedCounties[nextIdx].id, true);
       } else {
         selectScope('all', true);
       }
     }
   });
 
-  // Keyboard shortcuts (when not typing in an input)
+  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') {
       if (e.key === 'Escape') document.activeElement.blur();
@@ -849,9 +1101,9 @@ function bindEvents() {
       $('#settings-modal').classList.add('hidden');
       $('#result-modal').classList.add('hidden');
     } else if (e.key === '+' || e.key === '=') {
-      map.zoomBy(1.4);
+      activeMap.zoomBy(1.45);
     } else if (e.key === '-') {
-      map.zoomBy(1 / 1.4);
+      activeMap.zoomBy(1 / 1.45);
     } else if (e.key.toLowerCase() === 'r') {
       startCurrentQuiz();
     }
