@@ -1162,6 +1162,53 @@ html, body {
 
 .map-viewport.zagreb-mode {
   background-color: var(--zg-bg);
+  background-image: none;
+}
+
+.map-gl {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.map-gl .maplibregl-ctrl-bottom-left {
+  left: 14px;
+  bottom: 58px;
+}
+
+[data-theme="dark"] .map-gl .maplibregl-ctrl-attrib {
+  background: rgba(17, 24, 39, 0.85);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .map-gl .maplibregl-ctrl-attrib a {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .map-gl .maplibregl-ctrl-attrib-button {
+  background-color: rgba(30, 41, 59, 0.9);
+  filter: invert(1);
+}
+
+/* Pulsing MapLibre Beacon Marker for Targeted/Hinted Streets */
+.zg-beacon-marker {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid #ef4444;
+  background: rgba(239, 68, 68, 0.16);
+  pointer-events: none;
+  animation: zgBeaconRipple 1.15s ease-out infinite;
+}
+
+.zg-beacon-marker.blue {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.18);
+}
+
+@keyframes zgBeaconRipple {
+  0% { transform: scale(0.65); opacity: 0.95; }
+  100% { transform: scale(1.75); opacity: 0.05; }
 }
 
 /* Zagreb Vector Street Map Styles */

@@ -116,10 +116,11 @@ async function bootstrap() {
     onFeatureClick: (feature) => quiz.handleMapClick(feature),
     onFeatureHover: (feature, event) => handleHoverTooltip(feature, event),
     onFeatureLeave: () => hideTooltip(),
+    getTargetId: () => quiz?.currentTarget?.properties?.id || null,
   };
 
   hrMap = new CroatiaMap('#map-svg', '#map-viewport', mapCallbacks);
-  zgMap = new ZagrebMap('#map-svg-zagreb', '#map-viewport', mapCallbacks);
+  zgMap = new ZagrebMap('#map-zagreb', '#map-viewport', mapCallbacks);
   activeMap = hrMap;
 
   quiz = new QuizEngine(hrMap, {
@@ -179,19 +180,22 @@ async function selectWorld(world, updateHash = true) {
     }
   }
 
-  // Toggle SVG viewports
+  // Toggle map viewports
   $('#map-svg').classList.toggle('hidden', world !== 'croatia');
-  $('#map-svg-zagreb').classList.toggle('hidden', world !== 'zagreb');
+  $('#map-zagreb').classList.toggle('hidden', world !== 'zagreb');
   $('#map-viewport').classList.toggle('zagreb-mode', world === 'zagreb');
 
   if (world === 'zagreb') {
     if (!state.zagrebLoaded) {
       $('#map-loading').classList.remove('hidden');
-      $('#map-loading div:last-child').textContent = 'Učitavanje karte Zagreba (Top 1000 ulica i 17 četvrti)...';
-      const zgInfo = await zgMap.init('data/zagreb_streets.json');
+      $('#map-loading div:last-child').textContent = 'Učitavanje detaljne karte Zagreba (zgrade, ulice i 17 četvrti)...';
+      const zgInfo = await zgMap.init('data/zagreb_streets.json', state.settings.theme);
       state.zagrebDistricts = zgInfo.districts;
       state.zagrebLoaded = true;
       $('#map-loading').classList.add('hidden');
+    } else {
+      zgMap.setTheme(state.settings.theme);
+      zgMap.resize();
     }
     activeMap = zgMap;
   } else {
@@ -899,12 +903,14 @@ function showToast(message, kind = 'info', duration = 1800) {
 function bindEvents() {
   $('#btn-toggle-sidebar').addEventListener('click', () => {
     $('#sidebar').classList.toggle('collapsed');
+    if (isZagreb()) setTimeout(() => zgMap.resize(), 250);
   });
 
   $('#btn-theme').addEventListener('click', () => {
     state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
     applyTheme(state.settings.theme);
     saveSettings(state.settings);
+    if (state.zagrebLoaded) zgMap.setTheme(state.settings.theme);
   });
 
   // World switcher (Hrvatska vs Zagreb ulice)
