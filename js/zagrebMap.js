@@ -18,6 +18,31 @@ const STYLE_URLS = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 
+const SATELLITE_STYLE = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: {
+    'esri-satellite': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 18,
+      attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics',
+    },
+  },
+  layers: [
+    {
+      id: 'esri-satellite-layer',
+      type: 'raster',
+      source: 'esri-satellite',
+      minzoom: 0,
+      maxzoom: 22,
+    },
+  ],
+};
+
 export class ZagrebMap {
   constructor(containerSelector, viewportSelector, callbacks = {}) {
     this.containerEl = document.querySelector(containerSelector);
@@ -28,6 +53,7 @@ export class ZagrebMap {
     this.styleReady = false;
     this.initialized = false;
     this.theme = 'light';
+    this.mapStyle = 'detailed'; // 'detailed' | 'satellite'
 
     this.activeScope = 'all'; // 'all' | districtId (1..17)
     this.activeTier = 150; // 50 | 150 | 500 | 1000
@@ -66,9 +92,11 @@ export class ZagrebMap {
     this.flashOn = true;
   }
 
-  async init(dataUrl = 'data/zagreb_streets.json', initialTheme = 'light') {
+  async init(dataUrl = 'data/zagreb_streets.json', initialTheme = 'light', initialStyle = 'detailed') {
     this.theme = initialTheme;
+    this.mapStyle = initialStyle;
     if (this.initialized) {
+      this.setMapStyle(initialStyle);
       this.resize();
       return {
         totalStreets: this.streetFeatures.length,
@@ -189,11 +217,16 @@ export class ZagrebMap {
     };
   }
 
+  _resolveStyle() {
+    if (this.mapStyle === 'satellite') return SATELLITE_STYLE;
+    return STYLE_URLS[this.theme] || STYLE_URLS.light;
+  }
+
   _initMapLibre() {
     return new Promise((resolve) => {
       this.map = new maplibregl.Map({
         container: this.containerEl,
-        style: STYLE_URLS[this.theme] || STYLE_URLS.light,
+        style: this._resolveStyle(),
         center: [15.9775, 45.805],
         zoom: 12.2,
         minZoom: 10,
@@ -228,13 +261,24 @@ export class ZagrebMap {
     this.refreshLayers();
   }
 
+  setMapStyle(mapStyle) {
+    if (this.mapStyle === mapStyle) return;
+    this.mapStyle = mapStyle;
+    if (!this.map || !this.initialized) return;
+    this.styleReady = false;
+    this.map.once('style.load', () => this._onStyleLoaded());
+    this.map.setStyle(this._resolveStyle(), { diff: false });
+  }
+
   setTheme(theme) {
     if (this.theme === theme) return;
     this.theme = theme;
     if (!this.map || !this.initialized) return;
-    this.styleReady = false;
-    this.map.once('style.load', () => this._onStyleLoaded());
-    this.map.setStyle(STYLE_URLS[theme] || STYLE_URLS.light, { diff: false });
+    if (this.mapStyle === 'detailed') {
+      this.styleReady = false;
+      this.map.once('style.load', () => this._onStyleLoaded());
+      this.map.setStyle(this._resolveStyle(), { diff: false });
+    }
   }
 
   resize() {
@@ -244,7 +288,7 @@ export class ZagrebMap {
   }
 
   _configureBasemapLayers() {
-    if (!this.map) return;
+    if (!this.map || this.mapStyle === 'satellite') return;
     const style = this.map.getStyle();
     if (!style || !style.layers) return;
 
@@ -284,7 +328,8 @@ export class ZagrebMap {
 
   _addQuizSourcesAndLayers() {
     const map = this.map;
-    const isDark = this.theme === 'dark';
+    const isSat = this.mapStyle === 'satellite';
+    const isDark = this.theme === 'dark' || isSat;
 
     // 1. Districts GeoJSON source
     map.addSource('zg-districts', {
@@ -459,7 +504,7 @@ export class ZagrebMap {
       },
     });
 
-    const labelFont = isDark ? ['Noto Sans Regular'] : ['Noto Sans Bold'];
+    const labelFont = this.theme === 'dark' && !isSat ? ['Noto Sans Regular'] : ['Noto Sans Bold'];
 
     // 17 District labels (shown in Whole Zagreb overview)
     map.addLayer({

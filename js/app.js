@@ -1,6 +1,7 @@
 // Main Application Controller for Hrvatska (428 općina, 128 gradova) & Zagreb ulice (Top 1000)
 
 import { CroatiaMap } from './map.js';
+import { CroatiaGlMap } from './croatiaGlMap.js';
 import { ZagrebMap } from './zagrebMap.js';
 import { QuizEngine } from './quiz.js';
 import {
@@ -20,6 +21,8 @@ const state = {
   progress: loadProgress(),
   world: 'croatia', // 'croatia' | 'zagreb'
   dataset: 'opcine', // 'opcine' | 'gradovi' | 'all-jls'
+  hrMapStyle: 'classic', // 'classic' | 'detailed' | 'satellite'
+  zgMapStyle: 'detailed', // 'detailed' | 'satellite'
   zagrebTier: 150, // 50 | 150 | 500 | 1000
   mode: 'pinpoint', // 'pinpoint' | 'type-target' | 'type-free' | 'learn'
   scope: 'all', // 'all' | countyId (1..21) | districtId (1..17)
@@ -27,6 +30,7 @@ const state = {
   counties: [], // active region list (counties for HR, 17 districts for ZG)
   orderedCounties: [],
   zagrebDistricts: [],
+  hrGlLoaded: false,
   zagrebLoaded: false,
   lastResult: null,
   toastTimer: null,
@@ -68,12 +72,17 @@ const DATASET_META = {
 };
 
 let hrMap = null;
+let hrGlMap = null;
 let zgMap = null;
 let activeMap = null;
 let quiz = null;
 
 function isZagreb() {
   return state.world === 'zagreb';
+}
+
+function getActiveCroatiaMap() {
+  return state.hrMapStyle === 'classic' ? hrMap : hrGlMap;
 }
 
 function dsMeta() {
@@ -120,6 +129,7 @@ async function bootstrap() {
   };
 
   hrMap = new CroatiaMap('#map-svg', '#map-viewport', mapCallbacks);
+  hrGlMap = new CroatiaGlMap('#map-croatia-gl', '#map-viewport', mapCallbacks);
   zgMap = new ZagrebMap('#map-zagreb', '#map-viewport', mapCallbacks);
   activeMap = hrMap;
 
@@ -143,24 +153,30 @@ async function bootstrap() {
     const info = await hrMap.init('data/croatia_jls.topo.json');
     state.allCounties = info.allCounties;
     state.dataset = state.settings.dataset || 'opcine';
+    state.hrMapStyle = state.settings.hrMapStyle || 'classic';
+    state.zgMapStyle = state.settings.zgMapStyle || 'detailed';
     state.zagrebTier = state.settings.zagrebTier || 150;
     hrMap.setDataset(state.dataset);
 
     bindEvents();
 
-    // Check URL hash (#zagreb) or saved preference
+    // Check URL hash (#zagreb) or default to Croatia
     const startZagreb = window.location.hash === '#zagreb';
     if (startZagreb) {
       await selectWorld('zagreb', false);
     } else {
       state.world = 'croatia';
       state.counties = getRegionsForCurrentView();
-      syncWorldAndDatasetUI();
-      applyMapSettings();
-      sortAndRenderCounties();
-      updateMasterySummary();
-      $('#map-loading').classList.add('hidden');
-      selectScope('all', false);
+      if (state.hrMapStyle !== 'classic') {
+        await activateCroatiaMapStyle(state.hrMapStyle, false);
+      } else {
+        syncWorldAndDatasetUI();
+        applyMapSettings();
+        sortAndRenderCounties();
+        updateMasterySummary();
+        $('#map-loading').classList.add('hidden');
+        selectScope('all', false);
+      }
     }
   } catch (err) {
     $('#map-loading').innerHTML = `<div style="color:#fecaca">Greška pri učitavanju karte: ${err.message}</div>`;
@@ -181,25 +197,44 @@ async function selectWorld(world, updateHash = true) {
   }
 
   // Toggle map viewports
-  $('#map-svg').classList.toggle('hidden', world !== 'croatia');
+  const useHrClassic = world === 'croatia' && state.hrMapStyle === 'classic';
+  const useHrGl = world === 'croatia' && state.hrMapStyle !== 'classic';
+  $('#map-svg').classList.toggle('hidden', !useHrClassic);
+  $('#map-croatia-gl').classList.toggle('hidden', !useHrGl);
   $('#map-zagreb').classList.toggle('hidden', world !== 'zagreb');
-  $('#map-viewport').classList.toggle('zagreb-mode', world === 'zagreb');
+  $('#map-viewport').classList.toggle('zagreb-mode', world === 'zagreb' || useHrGl);
 
   if (world === 'zagreb') {
     if (!state.zagrebLoaded) {
       $('#map-loading').classList.remove('hidden');
       $('#map-loading div:last-child').textContent = 'Učitavanje detaljne karte Zagreba (zgrade, ulice i 17 četvrti)...';
-      const zgInfo = await zgMap.init('data/zagreb_streets.json', state.settings.theme);
+      const zgInfo = await zgMap.init('data/zagreb_streets.json', state.settings.theme, state.zgMapStyle);
       state.zagrebDistricts = zgInfo.districts;
       state.zagrebLoaded = true;
       $('#map-loading').classList.add('hidden');
     } else {
       zgMap.setTheme(state.settings.theme);
+      zgMap.setMapStyle(state.zgMapStyle);
       zgMap.resize();
     }
     activeMap = zgMap;
   } else {
-    activeMap = hrMap;
+    if (useHrGl) {
+      if (!state.hrGlLoaded) {
+        $('#map-loading').classList.remove('hidden');
+        $('#map-loading div:last-child').textContent = 'Učitavanje detaljne karte Hrvatske...';
+        await hrGlMap.init(hrMap, state.hrMapStyle, state.settings.theme);
+        state.hrGlLoaded = true;
+      } else {
+        hrGlMap.setTheme(state.settings.theme);
+        hrGlMap.setMapStyle(state.hrMapStyle);
+        hrGlMap.resize();
+      }
+      hrGlMap.setDataset(state.dataset);
+      activeMap = hrGlMap;
+    } else {
+      activeMap = hrMap;
+    }
     $('#map-loading').classList.add('hidden');
   }
 
@@ -212,6 +247,101 @@ async function selectWorld(world, updateHash = true) {
   sortAndRenderCounties();
   updateMasterySummary();
   selectScope('all', false);
+}
+
+/**
+ * Seamlessly switch between Classic / Detailed / Satellite map styles
+ * while preserving the active quiz progress, colors, and target!
+ */
+async function selectMapStyle(style) {
+  if (isZagreb()) {
+    if (style === 'classic' || state.zgMapStyle === style) return;
+    state.zgMapStyle = style;
+    state.settings.zgMapStyle = style;
+    saveSettings(state.settings);
+    syncMapStylePills();
+    zgMap.setMapStyle(style);
+    return;
+  }
+
+  if (state.hrMapStyle === style) return;
+  await activateCroatiaMapStyle(style, true);
+}
+
+async function activateCroatiaMapStyle(style, preserveQuiz = true) {
+  const prevSnap = preserveQuiz && quiz ? quiz.getSnapshot() : null;
+  const prevBeaconId = activeMap?.beaconFeatureId || null;
+  const prevBeaconColor = activeMap?.beaconColor || 'red';
+
+  state.hrMapStyle = style;
+  state.settings.hrMapStyle = style;
+  saveSettings(state.settings);
+
+  const useClassic = style === 'classic';
+  $('#map-svg').classList.toggle('hidden', !useClassic);
+  $('#map-croatia-gl').classList.toggle('hidden', useClassic);
+  $('#map-viewport').classList.toggle('zagreb-mode', !useClassic);
+
+  if (!useClassic) {
+    if (!state.hrGlLoaded) {
+      $('#map-loading').classList.remove('hidden');
+      $('#map-loading div:last-child').textContent =
+        style === 'satellite'
+          ? 'Učitavanje satelitske karte Hrvatske...'
+          : 'Učitavanje detaljne karte Hrvatske (bez naziva)...';
+      await hrGlMap.init(hrMap, style, state.settings.theme);
+      state.hrGlLoaded = true;
+      $('#map-loading').classList.add('hidden');
+    } else {
+      hrGlMap.setTheme(state.settings.theme);
+      hrGlMap.setMapStyle(style);
+      hrGlMap.resize();
+    }
+    hrGlMap.setDataset(state.dataset);
+    activeMap = hrGlMap;
+  } else {
+    hrMap.setDataset(state.dataset);
+    activeMap = hrMap;
+    $('#map-loading').classList.add('hidden');
+  }
+
+  quiz.setMap(activeMap);
+  syncWorldAndDatasetUI();
+  applyMapSettings();
+  activeMap.setScope(state.scope, false);
+
+  if (preserveQuiz && prevSnap && prevSnap.mode !== 'learn') {
+    // Replay current quiz visual states onto the newly activated map without restarting timer!
+    activeMap.resetAllStates();
+    for (const [id, entry] of prevSnap.solvedMap) {
+      activeMap.setFeatureState(id, entry.state);
+    }
+    if (prevSnap.currentTarget && prevSnap.mode === 'type-target') {
+      activeMap.setFeatureState(prevSnap.currentTarget.properties.id, 'state-target');
+    }
+    if (prevBeaconId) {
+      if (prevSnap.mode === 'pinpoint') {
+        activeMap.setFeatureState(prevBeaconId, 'state-flash-target');
+      }
+      activeMap.setBeacon(prevBeaconId, prevBeaconColor);
+    }
+  } else if (!preserveQuiz) {
+    sortAndRenderCounties();
+    updateMasterySummary();
+    selectScope('all', false);
+  }
+}
+
+function syncMapStylePills() {
+  const zg = isZagreb();
+  const curStyle = zg ? state.zgMapStyle : state.hrMapStyle;
+  $$('#map-style-switcher .style-pill').forEach((btn) => {
+    const s = btn.dataset.mapStyle;
+    if (s === 'classic') {
+      btn.classList.toggle('hidden', zg);
+    }
+    btn.classList.toggle('active', s === curStyle);
+  });
 }
 
 function applyTheme(theme) {
@@ -336,6 +466,7 @@ function syncWorldAndDatasetUI() {
   if (sortOfficialOpt) {
     sortOfficialOpt.textContent = `Redom (1–${state.counties.length})`;
   }
+  syncMapStylePills();
 }
 
 function selectDataset(dataset) {
@@ -346,11 +477,12 @@ function selectDataset(dataset) {
 
   state.counties = getRegionsForCurrentView();
   hrMap.setDataset(dataset);
+  if (state.hrGlLoaded) hrGlMap.setDataset(dataset);
   syncWorldAndDatasetUI();
 
   if (state.scope !== 'all' && !state.counties.some((c) => c.id === state.scope)) {
     state.scope = 'all';
-    hrMap.setScope('all', true);
+    getActiveCroatiaMap().setScope('all', true);
   }
 
   sortAndRenderCounties();
@@ -505,7 +637,7 @@ function selectScope(scope, animate = true) {
   if (isZagreb()) {
     zgMap.setScopeAndTier(scope, state.zagrebTier, animate);
   } else {
-    hrMap.setScope(scope, animate);
+    getActiveCroatiaMap().setScope(scope, animate);
   }
   sortAndRenderCounties();
   updateMasterySummary();
@@ -904,6 +1036,7 @@ function bindEvents() {
   $('#btn-toggle-sidebar').addEventListener('click', () => {
     $('#sidebar').classList.toggle('collapsed');
     if (isZagreb()) setTimeout(() => zgMap.resize(), 250);
+    else if (state.hrGlLoaded && state.hrMapStyle !== 'classic') setTimeout(() => hrGlMap.resize(), 250);
   });
 
   $('#btn-theme').addEventListener('click', () => {
@@ -911,6 +1044,12 @@ function bindEvents() {
     applyTheme(state.settings.theme);
     saveSettings(state.settings);
     if (state.zagrebLoaded) zgMap.setTheme(state.settings.theme);
+    if (state.hrGlLoaded) hrGlMap.setTheme(state.settings.theme);
+  });
+
+  // Map style switcher (Klasična / Detaljna / Satelitska)
+  $$('#map-style-switcher .style-pill').forEach((btn) => {
+    btn.addEventListener('click', () => selectMapStyle(btn.dataset.mapStyle));
   });
 
   // World switcher (Hrvatska vs Zagreb ulice)

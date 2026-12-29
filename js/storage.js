@@ -7,6 +7,8 @@ export const DEFAULT_SETTINGS = {
   theme: 'light',
   world: 'croatia', // 'croatia' | 'zagreb'
   dataset: 'opcine', // 'opcine' | 'gradovi' | 'all-jls'
+  hrMapStyle: 'classic', // 'classic' | 'detailed' | 'satellite'
+  zgMapStyle: 'detailed', // 'detailed' | 'satellite'
   zagrebTier: 150, // 50 | 150 | 500 | 1000
   countyBorders: true,
   muniBorders: true,

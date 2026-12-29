@@ -215,10 +215,18 @@
           </div>
         </div>
 
-        <!-- Interactive Map Viewport (Croatia SVG + Zagreb MapLibre GL) -->
+        <!-- Interactive Map Viewport (Croatia Classic SVG + Croatia MapLibre GL + Zagreb MapLibre GL) -->
         <div id="map-viewport" class="map-viewport">
           <svg id="map-svg" class="map-svg" role="img" aria-label="Interaktivna karta hrvatskih općina i županija"></svg>
+          <div id="map-croatia-gl" class="map-gl hidden" role="img" aria-label="Detaljna ili satelitska karta Hrvatske bez naziva mjesta"></div>
           <div id="map-zagreb" class="map-gl hidden" role="img" aria-label="Detaljna interaktivna karta zagrebačkih ulica i zgrada"></div>
+
+          <!-- Floating Map Style Switcher (Klasična / Detaljna / Satelitska) -->
+          <div id="map-style-switcher" class="map-style-switcher" role="group" aria-label="Stil podloge karte">
+            <button class="style-pill active" data-map-style="classic" title="Klasična Seterra vektorska karta">🗺️ Klasična</button>
+            <button class="style-pill" data-map-style="detailed" title="Detaljna karta sa zgradama i cestama (bez naziva)">🏘️ Detaljna</button>
+            <button class="style-pill" data-map-style="satellite" title="Satelitska snimka s granicama">🛰️ Satelitska</button>
+          </div>
 
           <!-- Loading Overlay -->
           <div id="map-loading" class="map-loading">

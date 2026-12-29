@@ -1338,6 +1338,47 @@ html, body {
   cursor: pointer;
 }
 
+/* Floating Map Style Switcher */
+.map-style-switcher {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.style-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.style-pill:hover:not(.active) {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.style-pill.active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
 /* Map Controls */
 .map-controls {
   position: absolute;
