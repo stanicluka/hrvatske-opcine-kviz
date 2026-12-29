@@ -5,6 +5,7 @@ const SETTINGS_KEY = 'hr_opcine_settings_v1';
 
 export const DEFAULT_SETTINGS = {
   theme: 'light',
+  dataset: 'opcine', // 'opcine' | 'gradovi' | 'all-jls'
   countyBorders: true,
   muniBorders: true,
   cityLandmarks: false,

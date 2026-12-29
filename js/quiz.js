@@ -22,9 +22,11 @@ export class QuizEngine {
     this.cb = callbacks;
 
     this.mode = 'pinpoint'; // 'pinpoint' | 'type-target' | 'type-free' | 'learn'
+    this.dataset = 'opcine'; // 'opcine' | 'gradovi' | 'all-jls'
     this.scope = 'all'; // 'all' | countyId
     this.settings = {};
     this.isCustomRetry = false;
+    this.duplicateNames = new Set();
 
     this.allTargets = [];
     this.queue = [];
@@ -55,12 +57,25 @@ export class QuizEngine {
     }
   }
 
-  start({ mode, scope, features, settings, customRetry = false }) {
+  start({ mode, dataset = 'opcine', scope, features, settings, customRetry = false }) {
     this.stopTimer();
     this.mode = mode;
+    this.dataset = dataset;
     this.scope = scope;
     this.settings = settings;
     this.isCustomRetry = customRetry;
+
+    // Detect duplicate names within the active target set (e.g. Privlaka, or Otok/Novigrad/Sveta Nedelja in all-jls)
+    const nameCounts = new Map();
+    for (const f of features) {
+      const n = f.properties.name;
+      nameCounts.set(n, (nameCounts.get(n) || 0) + 1);
+    }
+    this.duplicateNames = new Set(
+      Array.from(nameCounts.entries())
+        .filter(([, cnt]) => cnt > 1)
+        .map(([n]) => n)
+    );
 
     this.allTargets = [...features];
     this.queue = shuffle(features);
@@ -143,10 +158,20 @@ export class QuizEngine {
   formatTargetPrompt(feature) {
     if (!feature) return '';
     const p = feature.properties;
-    if (this.scope === 'all' && p.duplicate) {
+    if (this.duplicateNames.has(p.name)) {
+      if (this.dataset === 'all-jls') {
+        const kind = p.type === 'grad' ? 'Grad' : 'Općina';
+        return `${p.name} (${kind}, ${p.countyShort})`;
+      }
       return `${p.name} (${p.countyShort})`;
     }
     return p.name;
+  }
+
+  _isActiveType(type) {
+    if (this.dataset === 'opcine') return type === 'opcina';
+    if (this.dataset === 'gradovi') return type === 'grad';
+    return true;
   }
 
   // Handle clicking a polygon on the map
@@ -173,9 +198,13 @@ export class QuizEngine {
       return;
     }
 
-    // Ignore clicks on cities (gradovi) with helpful non-penalizing hint
-    if (p.type === 'grad') {
-      this.cb.onToast?.(`Grad ${p.name} (gradovi ne ulaze u kviz općina)`, 'info', 1600);
+    // Ignore clicks on non-active territory type with helpful non-penalizing toast
+    if (!this._isActiveType(p.type)) {
+      if (p.type === 'grad') {
+        this.cb.onToast?.(`Grad ${p.name} (u ovom kvizu pogađaš samo općine)`, 'info', 1600);
+      } else {
+        this.cb.onToast?.(`Općina ${p.name} (u ovom kvizu pogađaš samo gradove)`, 'info', 1600);
+      }
       return;
     }
 
@@ -259,7 +288,7 @@ export class QuizEngine {
       playSound('ok', this.settings.sound);
       const label =
         newlySolved.length > 1
-          ? `✓ ${newlySolved[0].properties.name} (obje općine!)`
+          ? `✓ ${newlySolved[0].properties.name} (sve ${newlySolved.length} jedinice!)`
           : `✓ ${newlySolved[0].properties.name}`;
       this.cb.onToast?.(label, 'ok', 1300);
 
@@ -385,6 +414,7 @@ export class QuizEngine {
     this.cb.onUpdateUI?.(snap);
     this.cb.onComplete?.({
       mode: this.mode,
+      dataset: this.dataset,
       scope: this.scope,
       scorePct,
       timeSec: this.elapsedSec,
@@ -397,16 +427,17 @@ export class QuizEngine {
 
   getScorePct() {
     const answered = this.solvedMap.size;
-    if (answered === 0) return 100;
     if (this.mode === 'type-free' && !this.finished) {
       return Math.round((answered / Math.max(1, this.allTargets.length)) * 100);
     }
+    if (answered === 0) return 100;
     return Math.round((this.earnedPoints / answered) * 100);
   }
 
   getSnapshot() {
     return {
       mode: this.mode,
+      dataset: this.dataset,
       scope: this.scope,
       active: this.active,
       finished: this.finished,
@@ -419,6 +450,7 @@ export class QuizEngine {
       solvedMap: this.solvedMap,
       allTargets: this.allTargets,
       mistakes: this.mistakes,
+      duplicateNames: this.duplicateNames,
       isCustomRetry: this.isCustomRetry,
     };
   }

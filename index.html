@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hrvatske općine — Kviz karte (428 općina)</title>
+  <title>Hrvatske općine i gradovi — Kviz karte (428 općina · 128 gradova)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -20,8 +20,8 @@
         <div class="brand">
           <div class="brand-badge" aria-hidden="true">HR</div>
           <div class="brand-text">
-            <h1>Hrvatske općine</h1>
-            <span class="brand-sub">428 općina · 20 županija</span>
+            <h1>Hrvatska — Kviz karte</h1>
+            <span class="brand-sub" id="brand-sub">428 općina · 128 gradova · 21 županija</span>
           </div>
         </div>
       </div>
@@ -61,6 +61,19 @@
       <!-- Left Sidebar: County Selector & Sequential Learning Path -->
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-header">
+          <!-- Dataset Switcher: Općine vs Gradovi vs Sve -->
+          <div class="dataset-switcher" role="tablist" aria-label="Odabir jedinica za kviz">
+            <button class="ds-btn active" data-dataset="opcine" role="tab" aria-selected="true">
+              Općine <span class="ds-cnt">428</span>
+            </button>
+            <button class="ds-btn" data-dataset="gradovi" role="tab" aria-selected="false">
+              Gradovi <span class="ds-cnt">128</span>
+            </button>
+            <button class="ds-btn" data-dataset="all-jls" role="tab" aria-selected="false">
+              Sve <span class="ds-cnt">556</span>
+            </button>
+          </div>
+
           <div class="mastery-card">
             <div class="mastery-top">
               <span class="mastery-label">Ukupni napredak</span>
@@ -75,7 +88,7 @@
           <button id="btn-scope-all" class="scope-all-btn active">
             <div class="scope-all-main">
               <span class="scope-all-title">🇭🇷 Cijela Hrvatska</span>
-              <span class="scope-all-count">428 općina</span>
+              <span class="scope-all-count" id="scope-all-count">428 općina</span>
             </div>
             <div class="scope-all-scores" id="scope-all-scores">Sve županije odjednom</div>
           </button>
@@ -84,8 +97,8 @@
             <span class="section-title">Uči po županijama redom</span>
             <select id="county-sort" class="sort-select" aria-label="Redoslijed županija">
               <option value="official">Redom (1–20)</option>
-              <option value="easiest">Od najlakše (5→39)</option>
-              <option value="hardest">Od najteže (39→5)</option>
+              <option value="easiest">Od najlakše</option>
+              <option value="hardest">Od najteže</option>
               <option value="alpha">Abecedno (A–Ž)</option>
             </select>
           </div>
@@ -96,9 +109,9 @@
         </div>
 
         <div class="sidebar-footer">
-          <div class="legend-mini">
-            <span class="legend-item"><i class="swatch swatch-opc"></i>Općina (kviz)</span>
-            <span class="legend-item"><i class="swatch swatch-grad"></i>Grad (orijentir)</span>
+          <div class="legend-mini" id="legend-mini">
+            <span class="legend-item"><i class="swatch swatch-opc"></i><span id="legend-active-lbl">Općina (kviz)</span></span>
+            <span class="legend-item" id="legend-context-wrap"><i class="swatch swatch-grad"></i><span id="legend-context-lbl">Grad (orijentir)</span></span>
             <span class="legend-item"><i class="swatch swatch-border"></i>Granica županije</span>
           </div>
         </div>

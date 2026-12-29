@@ -10,13 +10,15 @@ export class CroatiaMap {
     this.width = 1000;
     this.height = 800;
     this.currentK = 1;
-    this.activeScope = 'all'; // 'all' or countyId (1..20)
+    this.activeScope = 'all'; // 'all' or countyId (1..21)
+    this.activeDataset = 'opcine'; // 'opcine' | 'gradovi' | 'all-jls'
 
     this.topo = null;
     this.jlsFeatures = [];
     this.opcineFeatures = [];
     this.gradoviFeatures = [];
-    this.counties = []; // 20 counties with opcine (plus Zagreb metadata)
+    this.allCounties = []; // all 21 county-level units (incl. Grad Zagreb)
+    this.counties = []; // 20 counties with opcine (backwards-compat default)
     this.countyMerged = new Map(); // countyId -> GeoJSON feature
     this.featureById = new Map();
     this.visualCenterById = new Map();
@@ -93,10 +95,9 @@ export class CroatiaMap {
       this.countyMerged.set(cid, { type: 'Feature', properties: { countyId: cid }, geometry: merged });
     }
 
-    // Store the 20 counties that have opcine (exclude Grad Zagreb which has 0 opcine)
-    this.counties = Array.from(countyMap.values())
-      .filter((c) => c.opcineCount > 0)
-      .sort((a, b) => a.id - b.id);
+    // Store all 21 counties (including Grad Zagreb) and the 20 counties with opcine
+    this.allCounties = Array.from(countyMap.values()).sort((a, b) => a.id - b.id);
+    this.counties = this.allCounties.filter((c) => c.opcineCount > 0);
 
     // Precompute exact topological meshes
     // 1. All internal JLS borders (municipality & city borders)
@@ -114,6 +115,7 @@ export class CroatiaMap {
     return {
       totalOpcine: this.opcineFeatures.length,
       totalGradovi: this.gradoviFeatures.length,
+      allCounties: this.allCounties,
       counties: this.counties,
     };
   }
@@ -153,7 +155,7 @@ export class CroatiaMap {
     this.gBeacon = this.gRoot.append('g').attr('class', 'layer-beacon');
     this.gLabels = this.gRoot.append('g').attr('class', 'layer-labels');
 
-    // Render all 556 JLS polygons (gradovi first, then opcine so hover feels clean)
+    // Render all 556 JLS polygons
     const ordered = [...this.gradoviFeatures, ...this.opcineFeatures];
     this.polySelection = this.gPolys
       .selectAll('path')
@@ -172,6 +174,7 @@ export class CroatiaMap {
       .on('mouseleave', () => {
         this.callbacks.onFeatureLeave?.();
       });
+    this._applyDatasetClasses();
 
     // Render internal municipality borders
     this.muniBorderPath = this.gMuniBorders
@@ -362,6 +365,26 @@ export class CroatiaMap {
     this.refreshLayers();
   }
 
+  isFeatureActiveType(feature) {
+    const t = feature.properties.type;
+    if (this.activeDataset === 'opcine') return t === 'opcina';
+    if (this.activeDataset === 'gradovi') return t === 'grad';
+    return true;
+  }
+
+  _applyDatasetClasses() {
+    if (!this.polySelection) return;
+    this.polySelection
+      .classed('quiz-active', (d) => this.isFeatureActiveType(d))
+      .classed('quiz-context', (d) => !this.isFeatureActiveType(d));
+  }
+
+  setDataset(dataset) {
+    this.activeDataset = dataset;
+    this._applyDatasetClasses();
+    this.refreshLayers();
+  }
+
   refreshLayers() {
     if (!this.muniBorderPath) return;
     const o = this.layerOptions;
@@ -372,9 +395,10 @@ export class CroatiaMap {
     const showCounties = o.countyLabels && this.activeScope === 'all';
     this.gCountyLabels.style('display', showCounties ? null : 'none');
 
-    // Show city landmarks: either all major cities in whole Croatia, or all cities in active county
-    this.gCityLabels.style('display', o.cityLandmarks ? null : 'none');
-    if (o.cityLandmarks) {
+    // Show city landmark labels ONLY when cities are context (opcine mode) or in Learn mode!
+    const allowCityLandmarks = o.cityLandmarks && (o.learnMode || this.activeDataset === 'opcine');
+    this.gCityLabels.style('display', allowCityLandmarks ? null : 'none');
+    if (allowCityLandmarks) {
       this.gCityLabels.selectAll('text').style('display', (d) => {
         if (this.activeScope !== 'all') {
           return d.countyId === this.activeScope ? null : 'none';
@@ -384,7 +408,7 @@ export class CroatiaMap {
       });
     }
 
-    // Hover highlight on gradovi only in learn mode
+    // Hover highlight on context polygons only in learn mode
     this.polySelection.classed('learn-hover', o.learnMode);
 
     this.refreshOpcineLabels();
@@ -396,10 +420,10 @@ export class CroatiaMap {
     let toShow = [];
 
     if (o.showAllOpcineLabels) {
-      toShow =
-        this.activeScope === 'all'
-          ? [] // Avoid 428 overlapping labels at 1x whole Croatia unless zoomed in — show only on hover or county zoom
-          : this.opcineFeatures.filter((f) => f.properties.countyId === this.activeScope);
+      if (this.activeScope !== 'all') {
+        // In Learn mode on a zoomed county: show opcine labels (cities are handled by gCityLabels)
+        toShow = this.opcineFeatures.filter((f) => f.properties.countyId === this.activeScope);
+      }
     } else {
       const ids = new Set();
       if (o.showSolvedLabels) {

@@ -284,7 +284,52 @@ html, body {
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
+}
+
+/* Dataset Switcher (Općine / Gradovi / Sve) */
+.dataset-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.ds-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.ds-btn:hover {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.ds-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.ds-cnt {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.8;
 }
 
 .mastery-card {
@@ -879,21 +924,21 @@ html, body {
   stroke: none;
 }
 
-.jls-poly.type-opcina {
+.jls-poly.quiz-active {
   fill: var(--map-opc-fill);
   cursor: pointer;
 }
 
-.jls-poly.type-opcina:hover:not(.dimmed) {
+.jls-poly.quiz-active:hover:not(.dimmed) {
   fill: var(--map-opc-hover);
 }
 
-.jls-poly.type-grad {
+.jls-poly.quiz-context {
   fill: var(--map-grad-fill);
   cursor: default;
 }
 
-.jls-poly.type-grad.learn-hover:hover:not(.dimmed) {
+.jls-poly.quiz-context.learn-hover:hover:not(.dimmed) {
   fill: var(--map-grad-hover);
 }
 
@@ -902,11 +947,11 @@ html, body {
   cursor: default;
 }
 
-.jls-poly.type-opcina.dimmed {
+.jls-poly.quiz-active.dimmed {
   fill: var(--map-opc-dim);
 }
 
-.jls-poly.type-grad.dimmed {
+.jls-poly.quiz-context.dimmed {
   fill: var(--map-grad-dim);
 }
 
