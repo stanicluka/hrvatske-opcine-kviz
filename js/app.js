@@ -3,6 +3,7 @@
 import { CroatiaMap } from './map.js';
 import { CroatiaGlMap } from './croatiaGlMap.js';
 import { ZagrebMap } from './zagrebMap.js';
+import { CarMetaApp } from './carMeta.js';
 import { QuizEngine } from './quiz.js';
 import {
   clearAllProgress,
@@ -74,6 +75,7 @@ const DATASET_META = {
 let hrMap = null;
 let hrGlMap = null;
 let zgMap = null;
+let carMetaApp = null;
 let activeMap = null;
 let quiz = null;
 
@@ -131,6 +133,9 @@ async function bootstrap() {
   hrMap = new CroatiaMap('#map-svg', '#map-viewport', mapCallbacks);
   hrGlMap = new CroatiaGlMap('#map-croatia-gl', '#map-viewport', mapCallbacks);
   zgMap = new ZagrebMap('#map-zagreb', '#map-viewport', mapCallbacks);
+  carMetaApp = new CarMetaApp('#carmeta-workspace', {
+    isSoundEnabled: () => !!state.settings.sound,
+  });
   activeMap = hrMap;
 
   quiz = new QuizEngine(hrMap, {
@@ -160,10 +165,11 @@ async function bootstrap() {
 
     bindEvents();
 
-    // Check URL hash (#zagreb) or default to Croatia
-    const startZagreb = window.location.hash === '#zagreb';
-    if (startZagreb) {
+    // Check URL hash (#zagreb / #carmeta) or default to Croatia
+    if (window.location.hash === '#zagreb') {
       await selectWorld('zagreb', false);
+    } else if (window.location.hash === '#carmeta') {
+      await selectWorld('carmeta', false);
     } else {
       state.world = 'croatia';
       state.counties = getRegionsForCurrentView();
@@ -190,10 +196,29 @@ async function selectWorld(world, updateHash = true) {
   saveSettings(state.settings);
 
   if (updateHash) {
-    const targetHash = world === 'zagreb' ? '#zagreb' : '';
+    const targetHash = world === 'zagreb' ? '#zagreb' : world === 'carmeta' ? '#carmeta' : '';
     if (window.location.hash !== targetHash) {
       history.replaceState(null, '', targetHash || window.location.pathname);
     }
+  }
+
+  const isCarMeta = world === 'carmeta';
+  $('#main-workspace').classList.toggle('hidden', isCarMeta);
+  $('#carmeta-workspace').classList.toggle('hidden', !isCarMeta);
+  $('.mode-switcher').classList.toggle('hidden', isCarMeta);
+
+  if (isCarMeta) {
+    quiz.stopTimer();
+    $('#map-loading').classList.add('hidden');
+    $$('.world-btn').forEach((btn) => {
+      const active = btn.dataset.world === 'carmeta';
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $('#brand-title').textContent = 'Croatia — Car Meta';
+    $('#brand-sub').textContent = 'Gen 4 · 6 boja auta · 10 sezonskih klastera';
+    await carMetaApp.init(hrMap, 'data/croatia_carmeta.json');
+    return;
   }
 
   // Toggle map viewports
@@ -1034,6 +1059,10 @@ function showToast(message, kind = 'info', duration = 1800) {
 
 function bindEvents() {
   $('#btn-toggle-sidebar').addEventListener('click', () => {
+    if (state.world === 'carmeta') {
+      $('#cm-sidebar')?.classList.toggle('collapsed');
+      return;
+    }
     $('#sidebar').classList.toggle('collapsed');
     if (isZagreb()) setTimeout(() => zgMap.resize(), 250);
     else if (state.hrGlLoaded && state.hrMapStyle !== 'classic') setTimeout(() => hrGlMap.resize(), 250);

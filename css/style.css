@@ -911,7 +911,8 @@ html, body {
   min-width: 220px;
 }
 
-#typing-input {
+#typing-input,
+#cm-typing-input {
   width: 100%;
   padding: 9px 14px;
   font-size: 15px;
@@ -925,17 +926,20 @@ html, body {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-#typing-input:focus {
+#typing-input:focus,
+#cm-typing-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-#typing-input.flash-ok {
+#typing-input.flash-ok,
+#cm-typing-input.flash-ok {
   border-color: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
 }
 
-#typing-input.flash-err {
+#typing-input.flash-err,
+#cm-typing-input.flash-err {
   border-color: var(--danger);
   box-shadow: 0 0 0 3px var(--danger-soft);
   animation: shake 0.25s ease;
@@ -1377,6 +1381,331 @@ html, body {
   background: var(--accent);
   color: #ffffff;
   box-shadow: var(--shadow-sm);
+}
+
+/* =========================================================
+   Croatia Gen 4 Car Meta Module (Learn + Outline/Pin Quiz)
+   ========================================================= */
+.cm-sidebar {
+  width: 318px;
+}
+
+.cm-compare-toggle {
+  justify-content: center;
+  width: 100%;
+  font-size: 12px;
+}
+
+.cm-group-hdr {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-subtle);
+  padding: 8px 6px 4px;
+}
+
+.cm-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cm-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.cm-credit {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.cm-credit a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cm-credit a:hover {
+  text-decoration: underline;
+}
+
+.cm-croatia-land {
+  fill: var(--map-opc-fill);
+  stroke: none;
+}
+
+.cm-region-fill {
+  pointer-events: none;
+  transition: fill 0.18s ease, fill-opacity 0.18s ease;
+}
+
+.cm-region-stroke {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.cm-county-line {
+  opacity: 0.55;
+}
+
+.cm-pin-ring {
+  fill: none;
+  pointer-events: none;
+}
+
+.cm-pin-dot {
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+  pointer-events: none;
+}
+
+/* Info Card (Learn & Quiz Reveal) */
+.cm-info-card {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 340px;
+  max-width: calc(100% - 80px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  z-index: 24;
+}
+
+.cm-card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.cm-card-close:hover {
+  background: rgba(15, 23, 42, 0.88);
+}
+
+.cm-card-photo-wrap {
+  position: relative;
+  height: 158px;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.cm-card-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+  display: block;
+}
+
+.cm-season-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+}
+
+.cm-card-body {
+  padding: 11px 13px 13px;
+}
+
+.cm-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+
+.cm-color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.cm-card-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cm-card-name-hr {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.cm-card-desc {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.cm-card-tip {
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Spot Inspector Card (Learn mode click-anywhere) */
+.cm-spot-card {
+  position: absolute;
+  top: 12px;
+  right: 62px;
+  width: 248px;
+  max-height: calc(100% - 28px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  z-index: 23;
+}
+
+.cm-spot-hdr {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.cm-spot-list {
+  padding: 7px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cm-spot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-alt);
+  color: var(--text-main);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cm-spot-row:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.cm-spot-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 6px;
+}
+
+/* Quick Choice Chips in Outline Quiz */
+.cm-choice-chips {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 6px;
+}
+
+.cm-choice-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.cm-choice-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Reverse Pinpoint Prompt Bar */
+.cm-pin-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cm-pin-thumb {
+  width: 78px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+}
+
+.cm-pin-lead {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.cm-pin-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Photo Lightbox */
+.cm-lightbox-inner {
+  max-width: 90vw;
+  max-height: 90vh;
+  text-align: center;
+}
+
+.cm-lightbox-inner img {
+  max-width: 100%;
+  max-height: 80vh;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+.cm-lightbox-caption {
+  margin-top: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* Map Controls */

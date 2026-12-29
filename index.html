@@ -26,13 +26,16 @@
           </div>
         </div>
 
-        <!-- World Switcher: Hrvatska vs Zagreb ulice -->
+        <!-- World Switcher: Hrvatska vs Zagreb ulice vs Car Meta -->
         <div class="world-switcher" role="tablist" aria-label="Odabir karte">
           <button class="world-btn active" data-world="croatia" role="tab" aria-selected="true">
             <span>🇭🇷</span><span>Hrvatska</span>
           </button>
           <button class="world-btn" data-world="zagreb" role="tab" aria-selected="false">
-            <span>🏙️</span><span>Zagreb ulice</span>
+            <span>🏙️</span><span>Zagreb</span>
+          </button>
+          <button class="world-btn" data-world="carmeta" role="tab" aria-selected="false">
+            <span>🚗</span><span>Car Meta</span>
           </button>
         </div>
       </div>
@@ -67,8 +70,8 @@
       </div>
     </header>
 
-    <!-- Main Workspace -->
-    <div class="workspace">
+    <!-- Main Workspace (Hrvatska + Zagreb ulice) -->
+    <div id="main-workspace" class="workspace">
       <!-- Left Sidebar: County Selector & Sequential Learning Path -->
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-header">
@@ -272,6 +275,9 @@
         </div>
       </main>
     </div>
+
+    <!-- Dedicated Croatia Car Meta Workspace (Learn + Outline Typing + Reverse Pinpoint) -->
+    <div id="carmeta-workspace" class="workspace hidden"></div>
   </div>
 
   <!-- Settings Popover / Modal -->
