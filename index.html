@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="hr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hrvatske općine — Kviz karte (428 općina)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation & Mode Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" class="icon-btn" title="Prikaži/sakrij popis županija" aria-label="Popis županija">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">HR</div>
+          <div class="brand-text">
+            <h1>Hrvatske općine</h1>
+            <span class="brand-sub">428 općina · 20 županija</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="mode-switcher" role="tablist" aria-label="Način rada">
+        <button class="mode-tab active" data-mode="pinpoint" role="tab" aria-selected="true" title="Klikni traženu općinu na karti (Seterra stil)">
+          <span class="tab-ico">📍</span>
+          <span>Pinpoint (Seterra)</span>
+        </button>
+        <button class="mode-tab" data-mode="type-target" role="tab" aria-selected="false" title="Upiši naziv označene općine na karti">
+          <span class="tab-ico">🎯</span>
+          <span>Upiši označenu</span>
+        </button>
+        <button class="mode-tab" data-mode="type-free" role="tab" aria-selected="false" title="Upiši sve općine redom kako se sjetiš">
+          <span class="tab-ico">⌨️</span>
+          <span>Slobodni upis</span>
+        </button>
+        <button class="mode-tab" data-mode="learn" role="tab" aria-selected="false" title="Istraži kartu i nauči granice općina">
+          <span class="tab-ico">🧭</span>
+          <span>Učenje</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="btn-settings" class="icon-btn" title="Postavke karte i kviza" aria-label="Postavke">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" title="Promijeni svijetlu/tamnu temu" aria-label="Tema">
+          <svg id="ico-theme-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="ico-theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: County Selector & Sequential Learning Path -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <div class="mastery-card">
+            <div class="mastery-top">
+              <span class="mastery-label">Ukupni napredak</span>
+              <span id="overall-mastery-text" class="mastery-value">0 / 20 županija</span>
+            </div>
+            <div class="progress-track">
+              <div id="overall-mastery-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="mastery-sub" id="overall-opcine-text">0 / 428 općina savladano (≥90%)</div>
+          </div>
+
+          <button id="btn-scope-all" class="scope-all-btn active">
+            <div class="scope-all-main">
+              <span class="scope-all-title">🇭🇷 Cijela Hrvatska</span>
+              <span class="scope-all-count">428 općina</span>
+            </div>
+            <div class="scope-all-scores" id="scope-all-scores">Sve županije odjednom</div>
+          </button>
+
+          <div class="county-controls">
+            <span class="section-title">Uči po županijama redom</span>
+            <select id="county-sort" class="sort-select" aria-label="Redoslijed županija">
+              <option value="official">Redom (1–20)</option>
+              <option value="easiest">Od najlakše (5→39)</option>
+              <option value="hardest">Od najteže (39→5)</option>
+              <option value="alpha">Abecedno (A–Ž)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="county-list" class="county-list" role="list">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="sidebar-footer">
+          <div class="legend-mini">
+            <span class="legend-item"><i class="swatch swatch-opc"></i>Općina (kviz)</span>
+            <span class="legend-item"><i class="swatch swatch-grad"></i>Grad (orijentir)</span>
+            <span class="legend-item"><i class="swatch swatch-border"></i>Granica županije</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Map & Quiz Stage -->
+      <main class="stage">
+        <!-- Quiz HUD Top Bar -->
+        <div class="hud-bar">
+          <div class="hud-scope">
+            <button id="btn-prev-county" class="step-btn" title="Prethodna županija" disabled>←</button>
+            <div class="hud-scope-info">
+              <div id="hud-scope-title" class="hud-scope-title">Cijela Hrvatska</div>
+              <div id="hud-scope-sub" class="hud-scope-sub">428 općina · 20 županija</div>
+            </div>
+            <button id="btn-next-county" class="step-btn" title="Sljedeća županija">→</button>
+          </div>
+
+          <!-- Center Prompt (changes by mode) -->
+          <div id="hud-prompt-box" class="hud-prompt-box">
+            <div class="prompt-label" id="prompt-label">Pronađi općinu:</div>
+            <div class="prompt-target" id="prompt-target">Učitavanje karte...</div>
+          </div>
+
+          <!-- Stats & Controls -->
+          <div class="hud-stats">
+            <div class="stat-pill">
+              <span class="stat-k">Napredak</span>
+              <span class="stat-v" id="stat-progress">0 / 428</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-k">Točnost</span>
+              <span class="stat-v" id="stat-score">100%</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-k">Vrijeme</span>
+              <span class="stat-v mono" id="stat-timer">00:00</span>
+            </div>
+            <button id="btn-restart" class="action-btn secondary" title="Ponovo pokreni kviz (R)">
+              ↻ Ispočetka
+            </button>
+          </div>
+        </div>
+
+        <!-- Typing Input Bar (visible in type-target & type-free modes) -->
+        <div id="typing-bar" class="typing-bar hidden">
+          <div class="typing-input-wrap">
+            <input
+              id="typing-input"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Upiši naziv općine..."
+            />
+            <span id="typing-hint-badge" class="typing-hint-badge hidden"></span>
+          </div>
+          <div class="typing-actions">
+            <button id="btn-type-hint" class="action-btn secondary" title="Pokaži sljedeće slovo">💡 Pomoć</button>
+            <button id="btn-type-skip" class="action-btn secondary" title="Preskoči i prikaži odgovor">Preskoči</button>
+            <button id="btn-type-giveup" class="action-btn danger hidden" title="Završi i prikaži sve neupisane općine">Završi i otkrij</button>
+            <button id="btn-toggle-checklist" class="action-btn secondary hidden" title="Prikaži popis općina">📋 Popis</button>
+          </div>
+        </div>
+
+        <!-- Learn Mode Quick Bar (visible in learn mode) -->
+        <div id="learn-bar" class="learn-bar hidden">
+          <div class="learn-info">
+            <span>Klikni ili prijeđi mišem preko općine za detalje. Klikni bilo koju županiju lijevo za zumiranje.</span>
+          </div>
+          <div class="learn-actions">
+            <label class="toggle-chip">
+              <input type="checkbox" id="chk-learn-labels" checked />
+              <span>Imena općina</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chk-learn-cities" checked />
+              <span>Imena gradova</span>
+            </label>
+            <button id="btn-learn-start-pinpoint" class="action-btn primary">📍 Kreni Pinpoint kviz</button>
+            <button id="btn-learn-start-typing" class="action-btn secondary">⌨️ Kreni Typing kviz</button>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Map Viewport -->
+        <div id="map-viewport" class="map-viewport">
+          <svg id="map-svg" class="map-svg" role="img" aria-label="Interaktivna karta hrvatskih općina i županija"></svg>
+
+          <!-- Loading Overlay -->
+          <div id="map-loading" class="map-loading">
+            <div class="spinner"></div>
+            <div>Učitavanje detaljne karte Hrvatske (428 općina)...</div>
+          </div>
+
+          <!-- Feedback Toast (e.g. "To je Žminj" on wrong click) -->
+          <div id="map-toast" class="map-toast hidden" aria-live="polite"></div>
+
+          <!-- Hover / Inspect Tooltip -->
+          <div id="map-tooltip" class="map-tooltip hidden"></div>
+
+          <!-- Floating Map Controls -->
+          <div class="map-controls">
+            <button id="btn-zoom-in" class="map-ctrl-btn" title="Približi (+)">+</button>
+            <button id="btn-zoom-out" class="map-ctrl-btn" title="Udalji (−)">−</button>
+            <button id="btn-zoom-fit" class="map-ctrl-btn" title="Centriraj odabrano područje">⌖</button>
+            <button id="btn-zoom-croatia" class="map-ctrl-btn" title="Prikaži cijelu Hrvatsku">🇭🇷</button>
+          </div>
+
+          <!-- Pinpoint Hint / Skip Floating Pill (only in Pinpoint mode) -->
+          <div id="pinpoint-helpers" class="pinpoint-helpers">
+            <button id="btn-pin-locate" class="helper-pill" title="Pokaži u kojoj je županiji / označi na karti">
+              💡 Pomoć
+            </button>
+            <button id="btn-pin-labels" class="helper-pill" title="Prikaži imena već pogođenih općina">
+              🏷️ Pogođena imena
+            </button>
+          </div>
+
+          <!-- Free-Typing Checklist Drawer -->
+          <aside id="checklist-drawer" class="checklist-drawer hidden">
+            <div class="checklist-header">
+              <div>
+                <strong>Popis općina</strong>
+                <span id="checklist-counter" class="checklist-counter">0 / 0</span>
+              </div>
+              <button id="btn-close-checklist" class="icon-btn sm" aria-label="Zatvori popis">✕</button>
+            </div>
+            <div id="checklist-items" class="checklist-items"></div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings Popover / Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card settings-card">
+      <div class="modal-header">
+        <h2 id="settings-title">Postavke karte i kviza</h2>
+        <button id="btn-close-settings" class="icon-btn" aria-label="Zatvori">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="setting-group">
+          <h3>Slojevi karte</h3>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Granice županija</div>
+              <div class="setting-desc">Podebljane linije svih 21 županije</div>
+            </div>
+            <input type="checkbox" id="opt-county-borders" checked />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Granice općina</div>
+              <div class="setting-desc">Detaljne granice svih općina i gradova</div>
+            </div>
+            <input type="checkbox" id="opt-muni-borders" checked />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Imena gradova kao orijentiri</div>
+              <div class="setting-desc">Prikaži nazive gradova (npr. Split, Zadar, Osijek) za lakšu orijentaciju</div>
+            </div>
+            <input type="checkbox" id="opt-city-landmarks" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Imena županija na karti</div>
+              <div class="setting-desc">Suptilni nazivi županija pri pregledu cijele Hrvatske</div>
+            </div>
+            <input type="checkbox" id="opt-county-labels" checked />
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <h3>Kviz i upis</h3>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Strogi dijakritici (č, ć, đ, š, ž)</div>
+              <div class="setting-desc">Ako je isključeno, npr. "Zminj" vrijedi za "Žminj", "Djakovo"/"Dakovo" za "Đakovo"</div>
+            </div>
+            <input type="checkbox" id="opt-strict-diacritics" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Automatski zumiraj na označenu općinu</div>
+              <div class="setting-desc">U načinu "Upiši označenu" za cijelu Hrvatsku, karta se fokusira na traženu općinu</div>
+            </div>
+            <input type="checkbox" id="opt-auto-zoom-target" checked />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-name">Zvučni efekti</div>
+              <div class="setting-desc">Kratki zvučni signali za točan i pogrešan odgovor</div>
+            </div>
+            <input type="checkbox" id="opt-sound" checked />
+          </label>
+        </div>
+
+        <div class="setting-group danger-zone">
+          <h3>Napredak</h3>
+          <button id="btn-reset-progress" class="action-btn danger">Obriši sav spremljeni napredak</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completion / Results Modal -->
+  <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div class="result-badge" id="result-badge">🏆</div>
+      <h2 id="result-title">Županija završena!</h2>
+      <p id="result-subtitle" class="result-subtitle"></p>
+
+      <div class="result-metrics">
+        <div class="metric-box">
+          <div class="metric-val" id="res-score">100%</div>
+          <div class="metric-lbl">Točnost</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val mono" id="res-time">01:24</div>
+          <div class="metric-lbl">Vrijeme</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val" id="res-first-try">25 / 25</div>
+          <div class="metric-lbl">Iz prve</div>
+        </div>
+      </div>
+
+      <div id="res-mistakes-wrap" class="res-mistakes-wrap hidden">
+        <div class="res-mistakes-title">Općine za ponavljanje:</div>
+        <div id="res-mistakes-list" class="res-mistakes-list"></div>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-res-retry-mistakes" class="action-btn warning hidden">🔁 Ponovi samo greške</button>
+        <button id="btn-res-replay" class="action-btn secondary">↻ Igraj ponovo</button>
+        <button id="btn-res-switch-mode" class="action-btn secondary">⌨️ Probaj Typing</button>
+        <button id="btn-res-next-county" class="action-btn primary">Sljedeća županija →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="lib/d3.v7.min.js"></script>
+  <script src="lib/topojson-client.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
